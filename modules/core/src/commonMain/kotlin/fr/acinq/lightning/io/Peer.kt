@@ -1216,6 +1216,8 @@ class Peer(
             is Connected -> {
                 logger.info { "new connection with id=${cmd.peerConnection.id}, sending init $ourInit" }
                 _peerConnection.value = cmd.peerConnection
+                // Our peer must send a new init for this connection: we must not reuse the one from a previous connection.
+                theirInit = null
                 peerConnection?.send(ourInit)
             }
             is MessageReceived -> {
@@ -1278,9 +1280,7 @@ class Peer(
                         logger.warning { "peer sent warning: ${msg.toAscii()}" }
                     }
                     is OpenDualFundedChannel -> {
-                        if (theirInit == null) {
-                            logger.error { "they sent open_channel before init" }
-                        } else if (_channels.containsKey(msg.temporaryChannelId)) {
+                        if (_channels.containsKey(msg.temporaryChannelId)) {
                             logger.warning { "ignoring open_channel with duplicate temporaryChannelId=${msg.temporaryChannelId}" }
                         } else {
                             val localParams = LocalChannelParams(nodeParams, isChannelOpener = false, payCommitTxFees = msg.channelFlags.nonInitiatorPaysCommitFees)

@@ -140,6 +140,40 @@ class PeerTest : LightningTestSuite() {
     }
 
     @Test
+    fun `receive messages before init after reconnecting`() = runSuspendTest {
+        val alice = buildPeer(this, TestConstants.Alice.nodeParams, TestConstants.Alice.walletParams)
+        val logger = MDCLogger(alice.nodeParams.loggerFactory.newLogger("PeerConnection"))
+        val bobInit = Init(TestConstants.Bob.nodeParams.features.initFeatures(), listOf(Block.RegtestGenesisBlock.hash.value), TestConstants.fundingRates)
+        val feerates1 = RecommendedFeerates(Block.RegtestGenesisBlock.hash, fundingFeerate = FeeratePerKw(FeeratePerByte(20.sat)), commitmentFeerate = FeeratePerKw(FeeratePerByte(1.sat)))
+        val feerates2 = RecommendedFeerates(Block.RegtestGenesisBlock.hash, fundingFeerate = FeeratePerKw(FeeratePerByte(50.sat)), commitmentFeerate = FeeratePerKw(FeeratePerByte(5.sat)))
+
+        // The first connection completes normally.
+        val connection1 = PeerConnection(1, Channel(Channel.UNLIMITED), logger)
+        alice.send(Connected(connection1))
+        assertIs<Init>(connection1.output.receive())
+        alice.send(MessageReceived(connection1.id, bobInit))
+        alice.send(MessageReceived(connection1.id, feerates1))
+        alice.send(Disconnected)
+
+        // After reconnecting, our peer sends recommended_feerates before init: we must not reuse their previous init.
+        val connection2 = PeerConnection(2, Channel(Channel.UNLIMITED), logger)
+        alice.send(Connected(connection2))
+        assertIs<Init>(connection2.output.receive())
+        alice.send(MessageReceived(connection2.id, feerates2))
+
+        // The message was ignored and the event loop is still running: we process the next connection.
+        val connection3 = PeerConnection(3, Channel(Channel.UNLIMITED), logger)
+        alice.send(Connected(connection3))
+        assertIs<Init>(connection3.output.receive())
+        assertEquals(feerates1, alice.peerFeeratesFlow.value)
+
+        // Messages are processed once our peer has sent init on this connection.
+        alice.send(MessageReceived(connection3.id, bobInit))
+        alice.send(MessageReceived(connection3.id, feerates2))
+        alice.peerFeeratesFlow.first { it == feerates2 }
+    }
+
+    @Test
     fun `receive will_add_htlc before recommended_feerates`() = runSuspendTest {
         val alice = buildPeer(this, TestConstants.Alice.nodeParams, TestConstants.Alice.walletParams)
         val logger = MDCLogger(alice.nodeParams.loggerFactory.newLogger("PeerConnection"))
