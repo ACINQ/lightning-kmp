@@ -1418,6 +1418,12 @@ class ClosingTestsCommon : LightningTestSuite() {
             actions4.hasWatchOutputsSpent((listOf(mainTx, penaltyTx) + htlcPenaltyTxs).map { it.txIn.first().outPoint }.toSet())
         }
 
+        // the watcher notifies us again that the funding output has been spent by the revoked commitment: this must be ignored
+        val (alice3, aliceActions3) = alice2.process(ChannelCommand.WatchReceived(WatchSpentTriggered(alice0.channelId, WatchSpent.ChannelSpent(TestConstants.fundingAmount), bobRevokedTx)))
+        assertIs<LNChannel<Closing>>(alice3)
+        assertEquals(alice2, alice3)
+        assertTrue(aliceActions3.isEmpty())
+
         val watchConfirmed = listOf(
             WatchConfirmedTriggered(alice0.channelId, WatchConfirmed.ClosingTxConfirmed, 42, 0, revokedCommitPublished.commitTx),
             WatchConfirmedTriggered(alice0.channelId, WatchConfirmed.ClosingTxConfirmed, 43, 0, mainTx),
@@ -1425,7 +1431,7 @@ class ClosingTestsCommon : LightningTestSuite() {
             WatchConfirmedTriggered(alice0.channelId, WatchConfirmed.ClosingTxConfirmed, 50, 1, htlcPenaltyTxs.last()),
             WatchConfirmedTriggered(alice0.channelId, WatchConfirmed.ClosingTxConfirmed, 52, 2, htlcPenaltyTxs.first()),
         )
-        confirmClosingTxs(alice2, watchConfirmed)
+        confirmClosingTxs(alice3, watchConfirmed)
     }
 
     @Test
