@@ -629,7 +629,8 @@ sealed class ChannelStateWithCommitments : PersistedChannelState() {
             val ex = FundingTxSpent(channelId, tx.txid)
             val error = Error(channelId, ex.message)
             val nextState = when (this@ChannelStateWithCommitments) {
-                is Closing -> if (this@ChannelStateWithCommitments.revokedCommitPublished.contains(revokedCommitPublished)) {
+                // Note that we compare txids: the revokedCommitPublished we already have may have been updated (e.g. with its HTLC outputs).
+                is Closing -> if (this@ChannelStateWithCommitments.revokedCommitPublished.any { it.commitTx.txid == tx.txid }) {
                     this@ChannelStateWithCommitments
                 } else {
                     this@ChannelStateWithCommitments.copy(revokedCommitPublished = this@ChannelStateWithCommitments.revokedCommitPublished + revokedCommitPublished)

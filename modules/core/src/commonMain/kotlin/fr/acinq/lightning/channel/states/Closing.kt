@@ -253,6 +253,11 @@ data class Closing(
                                 // this is because WatchSpent watches never expire and we are notified multiple times
                                 Pair(this@Closing, listOf())
                             }
+                            revokedCommitPublished.any { it.commitTx.txid == watch.spendingTx.txid } -> {
+                                // We already know about this revoked commitment: we must not add a duplicate (and incomplete) entry for
+                                // it, otherwise it may be considered done before all of its HTLC outputs have been penalized.
+                                Pair(this@Closing, listOf())
+                            }
                             watch.spendingTx.txid == commitments.latest.remoteCommit.txid -> {
                                 // counterparty may attempt to spend its last commit tx at any time
                                 handleRemoteSpentCurrent(watch.spendingTx, commitments.latest)
