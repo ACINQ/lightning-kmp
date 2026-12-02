@@ -493,8 +493,10 @@ data class Bolt11Invoice(
                         val hint = ExtraHop(
                             PublicKey(LightningCodecs.bytes(stream, 33)),
                             ShortChannelId(LightningCodecs.u64(stream)),
-                            MilliSatoshi(LightningCodecs.u32(stream).toLong()),
-                            LightningCodecs.u32(stream).toLong(),
+                            // fee_base_msat and fee_proportional_millionths are unsigned 32-bit integers (see Bolt 11 and Bolt 7):
+                            // LightningCodecs.u32 returns a signed Int, so we must mask to avoid turning large values into negative numbers.
+                            MilliSatoshi(LightningCodecs.u32(stream).toLong() and 0xffffffffL),
+                            LightningCodecs.u32(stream).toLong() and 0xffffffffL,
                             CltvExpiryDelta(LightningCodecs.u16(stream))
                         )
                         hints.add(hint)
