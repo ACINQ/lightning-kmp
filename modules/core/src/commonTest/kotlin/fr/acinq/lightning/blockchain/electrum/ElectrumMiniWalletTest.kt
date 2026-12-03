@@ -1,15 +1,13 @@
 package fr.acinq.lightning.blockchain.electrum
 
-import fr.acinq.bitcoin.*
+import fr.acinq.bitcoin.Bitcoin
+import fr.acinq.bitcoin.Block
+import fr.acinq.bitcoin.Transaction
+import fr.acinq.bitcoin.TxId
 import fr.acinq.lightning.SwapInParams
-import fr.acinq.lightning.crypto.LocalKeyManager
-import fr.acinq.lightning.tests.TestConstants
 import fr.acinq.lightning.tests.utils.LightningTestSuite
 import fr.acinq.lightning.tests.utils.runSuspendTest
 import fr.acinq.lightning.utils.sat
-import fr.acinq.lightning.utils.toByteVector
-import kotlinx.coroutines.FlowPreview
-import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlin.test.Test
@@ -174,7 +172,9 @@ class ElectrumMiniWalletTest : LightningTestSuite() {
     }
 
     @Test
-    fun `multiple addresses with generator`() = runSuspendTest(timeout = 15.seconds) {
+    fun `multiple addresses with generator`() = runSuspendTest(timeout = 30.seconds) {
+        // timeout has been set to 30 seconds because electrumx 2.0.1 has new counter-measures against traffic analysis (padding, warm-up budget for new sessions, ...).
+        // It would have very little impact on phoenix, but it show here because we create a new session for each test, start sending requests right away, and requests/responses are small
         val client = connectToMainnetServer()
         val wallet = ElectrumMiniWallet(Block.LivenetGenesisBlock.hash, client, this, logger, lookAhead = 1u)
         wallet.addAddressGenerator {
