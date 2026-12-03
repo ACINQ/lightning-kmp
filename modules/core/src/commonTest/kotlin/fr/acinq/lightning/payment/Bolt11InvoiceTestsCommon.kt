@@ -610,6 +610,26 @@ class Bolt11InvoiceTestsCommon : LightningTestSuite() {
         assertEquals(fallbackAddress1, invoice2.fallbackAddress)
     }
 
+    @Test
+    fun `decode routing hints with large unsigned fees`() {
+        // fee_base_msat and fee_proportional_millionths are unsigned 32-bit integers (see Bolt 11 and Bolt 7).
+        // Values with the high bit set (>= 2^31) must not be decoded as negative numbers.
+        val feeBase = MilliSatoshi(3_000_000_000L) // > 2^31, < 2^32
+        val feeProportionalMillionths = 4_000_000_000L // > 2^31, < 2^32
+        val extraHop = Bolt11Invoice.TaggedField.ExtraHop(
+            PublicKey(ByteVector("029e03a901b85534ff1e92c43c74431f7ce72046060fcf7a95c37e148f78c77255")),
+            ShortChannelId("66051x263430x1800"),
+            feeBase,
+            feeProportionalMillionths,
+            CltvExpiryDelta(3)
+        )
+        val invoice = createInvoiceUnsafe(extraHops = listOf(listOf(extraHop)))
+        val decoded = Bolt11Invoice.read(invoice.write()).get()
+        val decodedHop = decoded.routingInfo.single().hints.single()
+        assertEquals(feeBase, decodedHop.feeBase)
+        assertEquals(feeProportionalMillionths, decodedHop.feeProportionalMillionths)
+    }
+
     companion object {
         fun createInvoiceUnsafe(
             amount: MilliSatoshi? = null,
