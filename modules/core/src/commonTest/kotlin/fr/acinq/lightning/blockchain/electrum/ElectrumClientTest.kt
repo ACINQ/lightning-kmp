@@ -49,7 +49,7 @@ class ElectrumClientTest : LightningTestSuite() {
         assertTrue(client.connect(ElectrumMainnetServerAddress, TcpSocket.Builder()))
         val connected = client.connectionStatus.filterIsInstance<ElectrumConnectionStatus.Connected>().first()
         assertTrue(connected.height >= 798_000)
-        assertEquals(ServerVersionResponse("\"ElectrumX 1.15.0\"", "\"1.4\""), connected.version)
+        assertEquals(ServerVersionResponse("\"ElectrumX 2.0.1\"", "\"1.4\""), connected.version)
     }
 
     @Test
