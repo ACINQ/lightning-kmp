@@ -93,6 +93,9 @@ interface LightningMessage {
                 UnsetFCMToken.type -> UnsetFCMToken
                 DNSAddressRequest.type -> DNSAddressRequest.read(stream)
                 DNSAddressResponse.type -> DNSAddressResponse.read(stream)
+                SwapInRefundRequest.type -> SwapInRefundRequest.read(stream)
+                SwapInRefundSignatures.type -> SwapInRefundSignatures.read(stream)
+                SwapInRefundFailure.type -> SwapInRefundFailure.read(stream)
                 PhoenixAndroidLegacyInfo.type -> PhoenixAndroidLegacyInfo.read(stream)
                 RecommendedFeerates.type -> RecommendedFeerates.read(stream)
                 Stfu.type -> Stfu.read(stream)
@@ -649,20 +652,30 @@ data class TxAbort(
 
     fun toAscii(): String = data.toByteArray().decodeToString()
 
+    /** Swap-in inputs that our peer rejected. */
+    val rejectedSwapInInputs: List<OutPoint> = tlvs.get<TxAbortTlv.RejectedSwapInInputs>()?.outPoints ?: listOf()
+
     override val type: Long get() = TxAbort.type
 
     override fun write(out: Output) {
         LightningCodecs.writeBytes(channelId, out)
         LightningCodecs.writeU16(data.size(), out)
         LightningCodecs.writeBytes(data, out)
+        TlvStreamSerializer(false, readers).write(tlvs, out)
     }
 
     companion object : LightningMessageReader<TxAbort> {
         const val type: Long = 74
 
+        @Suppress("UNCHECKED_CAST")
+        val readers = mapOf(
+            TxAbortTlv.RejectedSwapInInputs.tag to TxAbortTlv.RejectedSwapInInputs.Companion as TlvValueReader<TxAbortTlv>,
+        )
+
         override fun read(input: Input): TxAbort = TxAbort(
             LightningCodecs.bytes(input, 32).byteVector32(),
             LightningCodecs.bytes(input, LightningCodecs.u16(input)).byteVector(),
+            TlvStreamSerializer(false, readers).read(input),
         )
     }
 }
@@ -2167,6 +2180,124 @@ data class DNSAddressResponse(override val chainHash: BlockHash, val address: St
                 address = LightningCodecs.bytes(input, LightningCodecs.u16(input)).decodeToString()
             )
         }
+    }
+}
+
+/**
+ * This message is sent to our peer to get a refund for swap-in inputs that it rejected. Our peer creates the refund
+ * transaction and signs last, using the musig2 key path.
+ *
+ * @param outPoints rejected swap-in inputs that should be refunded.
+ * @param scriptPubKey script to which the refund should be sent.
+ * @param feerate feerate of the refund transaction.
+ */
+data class SwapInRefundRequest(
+    override val chainHash: BlockHash,
+    val outPoints: List<OutPoint>,
+    val scriptPubKey: ByteVector,
+    val feerate: FeeratePerKw,
+    val tlvs: TlvStream<SwapInRefundRequestTlv> = TlvStream.empty()
+) : LightningMessage, HasChainHash {
+    constructor(chainHash: BlockHash, outPoints: List<OutPoint>, scriptPubKey: ByteVector, feerate: FeeratePerKw, swapInParams: List<TxAddInputTlv.SwapInParams>, swapInNonces: List<IndividualNonce>) : this(
+        chainHash,
+        outPoints,
+        scriptPubKey,
+        feerate,
+        TlvStream(SwapInRefundRequestTlv.SwapInParams(swapInParams), SwapInRefundRequestTlv.SwapInNonces(swapInNonces))
+    )
+
+    val swapInParams: List<TxAddInputTlv.SwapInParams> = tlvs.get<SwapInRefundRequestTlv.SwapInParams>()?.params ?: listOf()
+    val swapInNonces: List<IndividualNonce> = tlvs.get<SwapInRefundRequestTlv.SwapInNonces>()?.nonces ?: listOf()
+
+    override val type: Long get() = SwapInRefundRequest.type
+
+    override fun write(out: Output) {
+        LightningCodecs.writeBytes(chainHash.value, out)
+        LightningCodecs.writeU16(outPoints.size, out)
+        outPoints.forEach {
+            LightningCodecs.writeTxHash(it.hash, out)
+            LightningCodecs.writeU32(it.index.toInt(), out)
+        }
+        LightningCodecs.writeU16(scriptPubKey.size(), out)
+        LightningCodecs.writeBytes(scriptPubKey, out)
+        LightningCodecs.writeU32(feerate.toLong().toInt(), out)
+        TlvStreamSerializer(false, readers).write(tlvs, out)
+    }
+
+    companion object : LightningMessageReader<SwapInRefundRequest> {
+        const val type: Long = 35029
+
+        @Suppress("UNCHECKED_CAST")
+        val readers = mapOf(
+            SwapInRefundRequestTlv.SwapInParams.tag to SwapInRefundRequestTlv.SwapInParams.Companion as TlvValueReader<SwapInRefundRequestTlv>,
+            SwapInRefundRequestTlv.SwapInNonces.tag to SwapInRefundRequestTlv.SwapInNonces.Companion as TlvValueReader<SwapInRefundRequestTlv>,
+        )
+
+        override fun read(input: Input): SwapInRefundRequest = SwapInRefundRequest(
+            chainHash = BlockHash(LightningCodecs.bytes(input, 32)),
+            outPoints = (0 until LightningCodecs.u16(input)).map { OutPoint(LightningCodecs.txHash(input), LightningCodecs.u32(input).toLong()) },
+            scriptPubKey = LightningCodecs.bytes(input, LightningCodecs.u16(input)).byteVector(),
+            feerate = FeeratePerKw(LightningCodecs.u32(input).toLong().sat),
+            tlvs = TlvStreamSerializer(false, readers).read(input)
+        )
+    }
+}
+
+/** Our peer's partial signatures for each input of the refund transaction, which our peer creates as well from our request. */
+data class SwapInRefundSignatures(override val chainHash: BlockHash, val txId: TxId, val tlvs: TlvStream<SwapInRefundSignaturesTlv> = TlvStream.empty()) : LightningMessage, HasChainHash {
+    constructor(chainHash: BlockHash, txId: TxId, swapInServerPartialSigs: List<TxSignaturesTlv.PartialSignature>) : this(
+        chainHash,
+        txId,
+        TlvStream(SwapInRefundSignaturesTlv.SwapInServerPartialSigs(swapInServerPartialSigs))
+    )
+
+    val swapInServerPartialSigs: List<TxSignaturesTlv.PartialSignature> = tlvs.get<SwapInRefundSignaturesTlv.SwapInServerPartialSigs>()?.psigs ?: listOf()
+
+    override val type: Long get() = SwapInRefundSignatures.type
+
+    override fun write(out: Output) {
+        LightningCodecs.writeBytes(chainHash.value, out)
+        LightningCodecs.writeTxHash(TxHash(txId), out)
+        TlvStreamSerializer(false, readers).write(tlvs, out)
+    }
+
+    companion object : LightningMessageReader<SwapInRefundSignatures> {
+        const val type: Long = 35031
+
+        @Suppress("UNCHECKED_CAST")
+        val readers = mapOf(
+            SwapInRefundSignaturesTlv.SwapInServerPartialSigs.tag to SwapInRefundSignaturesTlv.SwapInServerPartialSigs.Companion as TlvValueReader<SwapInRefundSignaturesTlv>,
+        )
+
+        override fun read(input: Input): SwapInRefundSignatures = SwapInRefundSignatures(
+            chainHash = BlockHash(LightningCodecs.bytes(input, 32)),
+            txId = TxId(LightningCodecs.txHash(input)),
+            tlvs = TlvStreamSerializer(false, readers).read(input)
+        )
+    }
+}
+
+/** This message is sent by our peer when it refuses to create or sign a refund transaction. */
+data class SwapInRefundFailure(override val chainHash: BlockHash, val reason: ByteVector) : LightningMessage, HasChainHash {
+    constructor(chainHash: BlockHash, message: String) : this(chainHash, ByteVector(message.encodeToByteArray()))
+
+    override val type: Long get() = SwapInRefundFailure.type
+
+    fun toAscii(): String = reason.toByteArray().decodeToString()
+
+    override fun write(out: Output) {
+        LightningCodecs.writeBytes(chainHash.value, out)
+        LightningCodecs.writeU16(reason.size(), out)
+        LightningCodecs.writeBytes(reason, out)
+    }
+
+    companion object : LightningMessageReader<SwapInRefundFailure> {
+        const val type: Long = 35033
+
+        override fun read(input: Input): SwapInRefundFailure = SwapInRefundFailure(
+            chainHash = BlockHash(LightningCodecs.bytes(input, 32)),
+            reason = LightningCodecs.bytes(input, LightningCodecs.u16(input)).byteVector()
+        )
     }
 }
 
