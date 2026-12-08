@@ -113,9 +113,16 @@ class SwapInManagerTestsCommon : LightningTestSuite() {
         assertEquals(setOf(OutPoint(parentTx, 0)), mgr.rejected)
         // Rejecting the same input again is a no-op.
         assertEquals(setOf(), mgr.markRejected(setOf(OutPoint(parentTx, 0))))
-        // Rejected inputs are never unlocked.
-        mgr.process(SwapInCommand.UnlockWalletInputs(wallet.utxos.map { it.outPoint }.toSet()))
+        // Unlocking inputs of another funding attempt doesn't trigger a retry.
+        assertNull(mgr.process(SwapInCommand.UnlockWalletInputs(setOf(unrelated))))
+        // Rejected inputs are never unlocked: once the funding attempt is aborted, we immediately retry without them.
+        mgr.process(SwapInCommand.UnlockWalletInputs(wallet.utxos.map { it.outPoint }.toSet())).also { result ->
+            assertNotNull(result)
+            assertEquals(result.walletInputs.map { it.outPoint }.toSet(), setOf(OutPoint(parentTx, 1)))
+        }
         assertEquals(setOf(OutPoint(parentTx, 0)), mgr.rejected)
+        // If that attempt fails for another reason, we wait for the next swap trigger.
+        assertNull(mgr.process(SwapInCommand.UnlockWalletInputs(setOf(OutPoint(parentTx, 1)))))
         mgr.process(cmd.copy(currentBlockHeight = 151)).also { result ->
             assertNotNull(result)
             assertEquals(result.walletInputs.map { it.outPoint }.toSet(), setOf(OutPoint(parentTx, 1)))

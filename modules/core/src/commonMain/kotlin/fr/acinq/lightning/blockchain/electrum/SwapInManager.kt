@@ -39,6 +39,10 @@ class SwapInManager(private var reservedUtxos: Set<OutPoint>, private val logger
 
     private var rejectedUtxos: Set<OutPoint> = emptySet()
 
+    // When our peer rejects some of the inputs of a funding attempt, we retry with the other inputs as soon as they are
+    // unlocked, instead of waiting for the next swap trigger (e.g. a new block).
+    private var lastTrySwapIn: SwapInCommand.TrySwapIn? = null
+
     /** Inputs that our peer rejected. */
     val rejected: Set<OutPoint> get() = rejectedUtxos
 
@@ -64,6 +68,7 @@ class SwapInManager(private var reservedUtxos: Set<OutPoint>, private val logger
 
     internal fun process(cmd: SwapInCommand): AddWalletInputsToChannel? = when (cmd) {
         is SwapInCommand.TrySwapIn -> {
+            lastTrySwapIn = cmd
             val availableWallet = cmd.wallet.withoutReservedUtxos(reservedUtxos + rejectedUtxos).withConfirmations(cmd.currentBlockHeight, cmd.swapInParams)
             logger.info { "swap-in wallet balance: deeplyConfirmed=${availableWallet.deeplyConfirmed.balance}, weaklyConfirmed=${availableWallet.weaklyConfirmed.balance}, unconfirmed=${availableWallet.unconfirmed.balance}" }
             val utxos = availableWallet.deeplyConfirmed.filter {
@@ -87,7 +92,12 @@ class SwapInManager(private var reservedUtxos: Set<OutPoint>, private val logger
         is SwapInCommand.UnlockWalletInputs -> {
             logger.debug { "releasing ${cmd.inputs.size} utxos" }
             reservedUtxos = reservedUtxos - cmd.inputs
-            null
+            // The funding attempt in which our peer rejected some of our inputs has been aborted: we retry without them.
+            // Since we never use rejected inputs, this cannot happen again for the funding attempt that we retry.
+            lastTrySwapIn?.takeIf { cmd.inputs.any { rejectedUtxos.contains(it) } }?.let {
+                logger.info { "swap-in wallet: retrying without rejected utxos" }
+                process(it)
+            }
         }
         is SwapInCommand.MarkRejected -> {
             markRejected(cmd.inputs)
