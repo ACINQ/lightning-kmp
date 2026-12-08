@@ -88,6 +88,53 @@ class SwapInManagerTestsCommon : LightningTestSuite() {
     }
 
     @Test
+    fun `swap funds -- rejected inputs`() {
+        val mgr = SwapInManager(listOf(), logger)
+        val parentTx = Transaction(2, listOf(TxIn(OutPoint(TxId(randomBytes32()), 1), 0)), listOf(TxOut(75_000.sat, dummyScript), TxOut(50_000.sat, dummyScript)), 0)
+        val wallet = run {
+            val utxos = listOf(
+                WalletState.Utxo(parentTx.txid, 0, 100, parentTx, WalletState.AddressMeta.Single),
+                WalletState.Utxo(parentTx.txid, 1, 100, parentTx, WalletState.AddressMeta.Single),
+            )
+            val addressState = WalletState.AddressState(WalletState.AddressMeta.Single, alreadyUsed = true, utxos)
+            WalletState(mapOf(dummyAddress to addressState))
+        }
+        val cmd = SwapInCommand.TrySwapIn(currentBlockHeight = 150, wallet = wallet, swapInParams = SwapInParams(minConfirmations = 5, maxConfirmations = 720, refundDelay = 900))
+        // Our peer cannot reject inputs that we didn't try to swap.
+        assertEquals(setOf(), mgr.markRejected(setOf(OutPoint(parentTx, 0))))
+        assertEquals(setOf(), mgr.rejected)
+        mgr.process(cmd).also { result ->
+            assertNotNull(result)
+            assertEquals(result.walletInputs.map { it.outPoint }.toSet(), setOf(OutPoint(parentTx, 0), OutPoint(parentTx, 1)))
+        }
+        // Our peer rejects one of the inputs: we ignore unrelated inputs.
+        val unrelated = OutPoint(TxId(randomBytes32()), 0)
+        assertEquals(setOf(OutPoint(parentTx, 0)), mgr.markRejected(setOf(OutPoint(parentTx, 0), unrelated)))
+        assertEquals(setOf(OutPoint(parentTx, 0)), mgr.rejected)
+        // Rejecting the same input again is a no-op.
+        assertEquals(setOf(), mgr.markRejected(setOf(OutPoint(parentTx, 0))))
+        // Rejected inputs are never unlocked.
+        mgr.process(SwapInCommand.UnlockWalletInputs(wallet.utxos.map { it.outPoint }.toSet()))
+        assertEquals(setOf(OutPoint(parentTx, 0)), mgr.rejected)
+        mgr.process(cmd.copy(currentBlockHeight = 151)).also { result ->
+            assertNotNull(result)
+            assertEquals(result.walletInputs.map { it.outPoint }.toSet(), setOf(OutPoint(parentTx, 1)))
+        }
+        mgr.process(SwapInCommand.UnlockWalletInputs(wallet.utxos.map { it.outPoint }.toSet()))
+        // Rejected inputs are not persisted: after a restart, we try them again until our peer rejects them again.
+        val mgr1 = SwapInManager(listOf(), logger)
+        mgr1.process(cmd.copy(currentBlockHeight = 152)).also { result ->
+            assertNotNull(result)
+            assertEquals(result.walletInputs.map { it.outPoint }.toSet(), setOf(OutPoint(parentTx, 0), OutPoint(parentTx, 1)))
+        }
+        // When all inputs are rejected, we don't initiate any swap.
+        mgr1.process(SwapInCommand.MarkRejected(setOf(OutPoint(parentTx, 0), OutPoint(parentTx, 1))))
+        assertEquals(setOf(OutPoint(parentTx, 0), OutPoint(parentTx, 1)), mgr1.rejected)
+        mgr1.process(SwapInCommand.UnlockWalletInputs(wallet.utxos.map { it.outPoint }.toSet()))
+        mgr1.process(cmd.copy(currentBlockHeight = 153)).also { assertNull(it) }
+    }
+
+    @Test
     fun `swap funds -- previously used inputs`() {
         val mgr = SwapInManager(listOf(), logger)
         val wallet = run {

@@ -236,6 +236,10 @@ class Peer(
     private var _channels by _channelsFlow
     val channels: Map<ByteVector32, ChannelState> get() = _channelsFlow.value
 
+    // Swap-in inputs that our peer rejected.
+    private val _rejectedSwapInsFlow = MutableStateFlow<Set<OutPoint>>(emptySet())
+    val rejectedSwapInsFlow: StateFlow<Set<OutPoint>> get() = _rejectedSwapInsFlow
+
     private val _connectionState = MutableStateFlow<Connection>(Connection.CLOSED(null))
     val connectionState: StateFlow<Connection> get() = _connectionState
 
@@ -578,7 +582,16 @@ class Peer(
 
     private suspend fun processSwapInCommands(swapInManager: SwapInManager) {
         for (command in swapInCommands) {
-            swapInManager.process(command)?.let { requestChannelOpen -> input.send(requestChannelOpen) }
+            when (command) {
+                is SwapInCommand.MarkRejected -> {
+                    val rejected = swapInManager.markRejected(command.inputs)
+                    if (rejected.isNotEmpty()) {
+                        _rejectedSwapInsFlow.value = swapInManager.rejected
+                        nodeParams._nodeEvents.emit(SwapInEvents.Rejected(rejected))
+                    }
+                }
+                else -> swapInManager.process(command)?.let { requestChannelOpen -> input.send(requestChannelOpen) }
+            }
         }
     }
 
@@ -1344,6 +1357,11 @@ class Peer(
                         }
                     }
                     is HasChannelId -> {
+                        if (msg is TxAbort && msg.rejectedSwapInInputs.isNotEmpty()) {
+                            // This must be processed before the channel handles the tx_abort, which may unlock our wallet inputs.
+                            logger.warning { "our peer rejected swap-in inputs: ${msg.rejectedSwapInInputs.joinToString()}" }
+                            swapInCommands.send(SwapInCommand.MarkRejected(msg.rejectedSwapInInputs.toSet()))
+                        }
                         if (msg is Error && msg.channelId == ByteVector32.Zeroes) {
                             logger.error { "connection error: ${msg.toAscii()}" }
                         } else {
