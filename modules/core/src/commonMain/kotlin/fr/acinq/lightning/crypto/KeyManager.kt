@@ -16,6 +16,7 @@ import fr.acinq.lightning.utils.sat
 import fr.acinq.lightning.utils.sum
 import fr.acinq.lightning.utils.toByteVector
 import fr.acinq.lightning.wire.LightningCodecs
+import fr.acinq.lightning.wire.TxSignaturesTlv
 
 /**
  * Keys used for the node. They are used to generate the node id, to secure communication with other peers, and
@@ -328,6 +329,60 @@ data class SwapInOnChainKeys(
             val unsignedTx1 = unsignedTx.copy(txOut = listOf(TxOut(outputAmount, scriptPubKey)))
             val signedTx = utxos.foldIndexed(unsignedTx1) { index, tx, utxo -> sign(tx, index, utxo) }
             signedTx
+        }
+    }
+
+    /**
+     * Create an unsigned transaction that cooperatively spends swap-in utxos with our peer, using the musig2 key path.
+     * This is used for utxos that our peer rejected, which can be refunded
+     * without waiting for the refund delay. Only taproot utxos can be spent this way.
+     *
+     * @return the unsigned transaction and its mining fee, or null if there is nothing to spend or the amount is too small.
+     */
+    fun createUnsignedCooperativeRefund(utxos: List<SwapInUtxo>, scriptPubKey: ByteVector, feerate: FeeratePerKw): Pair<Transaction, Satoshi>? {
+        if (utxos.isEmpty() || utxos.any { it.addressIndex == null }) return null
+        val unsignedTx = Transaction(
+            version = 2,
+            txIn = utxos.map { TxIn(it.outPoint, sequence = 0xfffffffdL) },
+            txOut = listOf(TxOut(0.sat, scriptPubKey)),
+            lockTime = 0
+        )
+        // Key path spends only contain a 64-bytes schnorr signature.
+        val dummySignedTx = utxos.indices.fold(unsignedTx) { tx, i -> tx.updateWitness(i, Script.witnessKeyPathPay2tr(ByteVector64.Zeroes)) }
+        val fee = Transactions.weight2fee(feerate, dummySignedTx.weight())
+        val outputAmount = utxos.map { it.txOut.amount }.sum() - fee
+        return when {
+            outputAmount < Transactions.dustLimit(scriptPubKey) -> null
+            else -> Pair(unsignedTx.copy(txOut = listOf(TxOut(outputAmount, scriptPubKey))), fee)
+        }
+    }
+
+    /**
+     * Sign a transaction created with [createUnsignedCooperativeRefund], once we've received our peer's partial signatures.
+     * Each secret nonce must only be used once: callers must discard them after calling this function.
+     *
+     * @return the fully signed transaction, which has been verified to correctly spend the swap-in utxos.
+     */
+    fun signCooperativeRefund(unsignedTx: Transaction, utxos: List<SwapInUtxo>, userNonces: List<Pair<SecretNonce, IndividualNonce>>, serverSigs: List<TxSignaturesTlv.PartialSignature>): Either<Throwable, Transaction> {
+        return try {
+            require(utxos.size == unsignedTx.txIn.size && userNonces.size == utxos.size && serverSigs.size == utxos.size) { "invalid number of signatures" }
+            require(utxos.map { it.outPoint } == unsignedTx.txIn.map { it.outPoint }) { "utxos don't match transaction inputs" }
+            val parentTxOuts = utxos.map { it.txOut }
+            val signedTx = utxos.indices.fold(unsignedTx) { tx, i ->
+                val addressIndex = utxos[i].addressIndex ?: throw IllegalArgumentException("cannot cooperatively spend legacy swap-in utxos")
+                val swapInProtocol = getSwapInProtocol(addressIndex)
+                val (secretNonce, userNonce) = userNonces[i]
+                require(serverSigs[i].localNonce == userNonce) { "invalid user nonce for input $i" }
+                val serverNonce = serverSigs[i].remoteNonce
+                val userSig = swapInProtocol.signSwapInputUser(unsignedTx, i, parentTxOuts, userPrivateKey, secretNonce, userNonce, serverNonce).right ?: throw IllegalArgumentException("cannot sign input $i")
+                val witness = swapInProtocol.witness(unsignedTx, i, parentTxOuts, userNonce, serverNonce, userSig, serverSigs[i].sig).right ?: throw IllegalArgumentException("invalid partial signature for input $i")
+                tx.updateWitness(i, witness)
+            }
+            // We verify that the aggregated signatures are valid, which ensures that our peer's partial signatures are valid.
+            Transaction.correctlySpends(signedTx, utxos.associate { it.outPoint to it.txOut }, ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
+            Either.Right(signedTx)
+        } catch (e: Throwable) {
+            Either.Left(e)
         }
     }
 

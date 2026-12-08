@@ -3,7 +3,10 @@ package fr.acinq.lightning.io
 import fr.acinq.bitcoin.*
 import fr.acinq.bitcoin.utils.Either
 import fr.acinq.lightning.*
+import fr.acinq.bitcoin.crypto.musig2.Musig2
+import fr.acinq.lightning.Lightning.randomBytes32
 import fr.acinq.lightning.Lightning.randomKey
+import fr.acinq.lightning.crypto.SwapInOnChainKeys
 import fr.acinq.lightning.blockchain.IClient
 import fr.acinq.lightning.blockchain.IWatcher
 import fr.acinq.lightning.blockchain.WatchTriggered
@@ -35,6 +38,8 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.Channel.Factory.UNLIMITED
 import kotlinx.coroutines.channels.onFailure
 import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
@@ -173,6 +178,22 @@ data class ChannelClosing(val channelId: ByteVector32) : PeerEvent()
 data class PhoenixAndroidLegacyInfoEvent(val info: PhoenixAndroidLegacyInfo) : PeerEvent()
 
 data class AddressAssigned(val address: String) : PeerEvent()
+
+/** Our peer responded to our request to refund rejected swap-in inputs. */
+internal data class SwapInRefundResponseReceived(val response: Either<SwapInRefundFailure, SwapInRefundSignatures>) : PeerEvent()
+
+/** Result of a cooperative refund of swap-in inputs that our peer rejected. */
+sealed class RejectedSwapInRefundResult {
+    /** The transaction is fully signed but not published: the caller must publish it. */
+    data class Success(val tx: Transaction, val fee: Satoshi) : RejectedSwapInRefundResult()
+    sealed class Failure : RejectedSwapInRefundResult() {
+        data object NothingToRefund : Failure()
+        data object Disconnected : Failure()
+        data object Timeout : Failure()
+        data class RejectedByPeer(val reason: String) : Failure()
+        data class InvalidSignatures(val cause: Throwable) : Failure()
+    }
+}
 
 /**
  * The peer we establish a connection to. This object contains the TCP socket, a flow of the channels with that peer, and watches
@@ -884,6 +905,78 @@ class Peer(
         return replyTo.await()
     }
 
+    /** Return our swap-in utxos that our peer rejected and that can be cooperatively refunded. */
+    private fun rejectedSwapInUtxos(): List<SwapInOnChainKeys.SwapInUtxo> {
+        val walletState = swapInWallet?.wallet?.walletStateFlow?.value ?: return listOf()
+        val currentBlockHeight = currentTipFlow.value ?: return listOf()
+        // Our peer refunds at most 10 utxos at once: the remaining utxos can be refunded afterwards.
+        return walletState.withConfirmations(currentBlockHeight, walletParams.swapInParams, rejectedSwapInsFlow.value).rejected
+            .sortedByDescending { it.amount }
+            .take(10)
+            .map { SwapInOnChainKeys.SwapInUtxo(it.txOut, it.outPoint, it.addressMeta.indexOrNull) }
+    }
+
+    private val rejectedSwapInRefundLock = Mutex()
+
+    /**
+     * Estimate the fee of a cooperative refund of swap-in utxos that our peer rejected (see [spendRejectedSwapIns]).
+     *
+     * @return the unsigned refund transaction and its mining fee, or null if there is nothing to refund.
+     */
+    fun estimateFeeForRejectedSwapInRefund(scriptPubKey: ByteVector, feerate: FeeratePerKw): Pair<Transaction, Satoshi>? {
+        return nodeParams.keyManager.swapInOnChainWallet.createUnsignedCooperativeRefund(rejectedSwapInUtxos(), scriptPubKey, feerate)
+    }
+
+    /**
+     * Cooperatively spend swap-in utxos that our peer rejected, without waiting for the refund delay. We and our peer both
+     * create the transaction from our request, and our peer signs first: we verify that it signed the transaction we expect
+     * and that its signatures are valid before signing. Requests are sent one at a time.
+     *
+     * @return a fully signed transaction, that must be published by the caller.
+     */
+    suspend fun spendRejectedSwapIns(scriptPubKey: ByteVector, feerate: FeeratePerKw): RejectedSwapInRefundResult = rejectedSwapInRefundLock.withLock {
+        val swapInKeys = nodeParams.keyManager.swapInOnChainWallet
+        val utxos = rejectedSwapInUtxos()
+        // Our peer creates the same refund transaction from our request: we will only sign it if its txid matches.
+        val (unsignedTx, fee) = swapInKeys.createUnsignedCooperativeRefund(utxos, scriptPubKey, feerate) ?: return RejectedSwapInRefundResult.Failure.NothingToRefund
+        val connection = peerConnection ?: return RejectedSwapInRefundResult.Failure.Disconnected
+        // We generate fresh nonces that are only used for this request, and never stored.
+        val userNonces = utxos.map { Musig2.generateNonce(randomBytes32(), Either.Left(swapInKeys.userPrivateKey), listOf(swapInKeys.userPublicKey, swapInKeys.remoteServerPublicKey), null, null) }
+        val swapInParams = utxos.map { utxo ->
+            // Utxos without an address index are filtered by createUnsignedCooperativeRefund.
+            val swapInProtocol = swapInKeys.getSwapInProtocol(utxo.addressIndex!!)
+            TxAddInputTlv.SwapInParams(swapInProtocol.userPublicKey, swapInProtocol.serverPublicKey, swapInProtocol.userRefundKey, swapInProtocol.refundDelay)
+        }
+        logger.info { "requesting cooperative refund of ${utxos.size} rejected swap-in utxos (txId=${unsignedTx.txid}, fee=$fee)" }
+        val response = coroutineScope {
+            val pending = async(start = CoroutineStart.UNDISPATCHED) { eventsFlow.filterIsInstance<SwapInRefundResponseReceived>().first() }
+            connection.send(SwapInRefundRequest(nodeParams.chainHash, utxos.map { it.outPoint }, scriptPubKey, feerate, swapInParams, userNonces.map { it.second }))
+            withTimeoutOrNull(30.seconds) { pending.await() }.also { pending.cancel() }
+        }
+        when (response?.response) {
+            null -> RejectedSwapInRefundResult.Failure.Timeout
+            is Either.Left -> {
+                val reason = response.response.value.toAscii()
+                logger.warning { "our peer refused to refund rejected swap-in utxos (txId=${unsignedTx.txid}): $reason" }
+                RejectedSwapInRefundResult.Failure.RejectedByPeer(reason)
+            }
+            is Either.Right -> {
+                val sigs = response.response.value
+                val signedTx = when (sigs.txId) {
+                    unsignedTx.txid -> swapInKeys.signCooperativeRefund(unsignedTx, utxos, userNonces, sigs.swapInServerPartialSigs)
+                    else -> Either.Left(IllegalArgumentException("unexpected refund transaction (expected=${unsignedTx.txid}, actual=${sigs.txId})"))
+                }
+                when (signedTx) {
+                    is Either.Left -> {
+                        logger.error(signedTx.value) { "invalid cooperative refund of rejected swap-in utxos (txId=${unsignedTx.txid})" }
+                        RejectedSwapInRefundResult.Failure.InvalidSignatures(signedTx.value)
+                    }
+                    is Either.Right -> RejectedSwapInRefundResult.Success(signedTx.value, fee)
+                }
+            }
+        }
+    }
+
     sealed class SelectChannelResult {
         /** We have a channel that is available for payments and splicing. */
         data class Available(val channel: Normal) : SelectChannelResult()
@@ -1433,6 +1526,8 @@ class Peer(
                             }
                         }
                     }
+                    is SwapInRefundSignatures -> _eventsFlow.emit(SwapInRefundResponseReceived(Either.Right(msg)))
+                    is SwapInRefundFailure -> _eventsFlow.emit(SwapInRefundResponseReceived(Either.Left(msg)))
                     is DNSAddressResponse -> {
                         logger.info { "bip353 dns address assigned: ${msg.address}" }
                         _eventsFlow.emit(AddressAssigned(msg.address))
