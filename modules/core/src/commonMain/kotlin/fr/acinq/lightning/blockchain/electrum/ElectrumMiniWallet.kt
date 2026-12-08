@@ -35,8 +35,11 @@ data class WalletState(val addresses: Map<String, AddressState>) {
         })
     }
 
-    fun withConfirmations(currentBlockHeight: Int, swapInParams: SwapInParams): WalletWithConfirmations = WalletWithConfirmations(
-        swapInParams = swapInParams, currentBlockHeight = currentBlockHeight, all = utxos,
+    /**
+     * @param rejectedOutPoints swap-in inputs that our peer rejected.
+     */
+    fun withConfirmations(currentBlockHeight: Int, swapInParams: SwapInParams, rejectedOutPoints: Set<OutPoint> = emptySet()): WalletWithConfirmations = WalletWithConfirmations(
+        swapInParams = swapInParams, currentBlockHeight = currentBlockHeight, all = utxos, rejectedOutPoints = rejectedOutPoints,
     )
 
     data class Utxo(val txId: TxId, val outputIndex: Int, val blockHeight: Long, val previousTx: Transaction, val addressMeta: AddressMeta) {
@@ -65,19 +68,36 @@ data class WalletState(val addresses: Map<String, AddressState>) {
      * @param swapInParams confirmation parameters for swaps.
      * @param currentBlockHeight the current block height as seen by the wallet.
      * @param all all the utxos of the wallet
+     * @param rejectedOutPoints swap-in inputs that our peer rejected: they
+     * will never be swapped, but they can be cooperatively refunded with our peer before the refund delay (taproot only).
      */
-    data class WalletWithConfirmations(val swapInParams: SwapInParams, val currentBlockHeight: Int, val all: List<Utxo>) {
+    data class WalletWithConfirmations(val swapInParams: SwapInParams, val currentBlockHeight: Int, val all: List<Utxo>, val rejectedOutPoints: Set<OutPoint> = emptySet()) {
+        /** Utxos that may be used for swaps once they have enough confirmations. */
+        private val swappable by lazy { all.filterNot { rejectedOutPoints.contains(it.outPoint) } }
+
         /** Unconfirmed utxos that shouldn't be used yet. */
-        val unconfirmed by lazy { all.filter { it.blockHeight == 0L } }
+        val unconfirmed by lazy { swappable.filter { it.blockHeight == 0L } }
 
         /** Confirmed utxos that need more confirmations to be used. */
-        val weaklyConfirmed by lazy { all.filter { it.blockHeight > 0 && confirmationsNeeded(it) > 0 && confirmations(it) < swapInParams.maxConfirmations } }
+        val weaklyConfirmed by lazy { swappable.filter { it.blockHeight > 0 && confirmationsNeeded(it) > 0 && confirmations(it) < swapInParams.maxConfirmations } }
 
         /** Confirmed utxos that are safe to use. */
-        val deeplyConfirmed by lazy { all.filter { it.blockHeight > 0 && confirmationsNeeded(it) == 0 && confirmations(it) < swapInParams.maxConfirmations } }
+        val deeplyConfirmed by lazy { swappable.filter { it.blockHeight > 0 && confirmationsNeeded(it) == 0 && confirmations(it) < swapInParams.maxConfirmations } }
 
-        /** Confirmed utxos that cannot be used anymore because we're too close to the refund delay. */
-        val lockedUntilRefund by lazy { all.filter { swapInParams.maxConfirmations <= confirmations(it) && confirmations(it) < swapInParams.refundDelay } }
+        /**
+         * Utxos that our peer rejected and that can be cooperatively refunded right away.
+         * Once the refund delay is reached, they can be unilaterally refunded and are included in [readyForRefund] instead.
+         * This only applies to taproot utxos: legacy utxos that are rejected are included in [lockedUntilRefund].
+         */
+        val rejected by lazy { all.filter { rejectedOutPoints.contains(it.outPoint) && it.addressMeta is AddressMeta.Derived && confirmations(it) < swapInParams.refundDelay } }
+
+        /** Confirmed utxos that cannot be used anymore because we're too close to the refund delay, or rejected legacy utxos. */
+        val lockedUntilRefund by lazy {
+            all.filter { confirmations(it) < swapInParams.refundDelay }.filter {
+                val isRejected = rejectedOutPoints.contains(it.outPoint)
+                (!isRejected && swapInParams.maxConfirmations <= confirmations(it)) || (isRejected && it.addressMeta !is AddressMeta.Derived)
+            }
+        }
 
         /** Confirmed utxos that cannot be used anymore but can be refunded. */
         val readyForRefund by lazy { all.filter { swapInParams.refundDelay <= confirmations(it) } }
