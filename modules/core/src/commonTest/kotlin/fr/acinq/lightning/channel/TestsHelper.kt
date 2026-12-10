@@ -350,7 +350,7 @@ object TestsHelper {
         assertIs<LNChannel<Negotiating>>(alice3)
         val closingTx = actionsAlice3.findPublishTxs().first()
         actionsAlice3.hasWatchConfirmed(closingTx.txid)
-        Transaction.correctlySpends(closingTx, mapOf(alice1.commitments.latest.fundingInput to alice1.commitments.latest.localFundingStatus.txOut), ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
+        closingTx.correctlySpends(mapOf(alice1.commitments.latest.fundingInput to alice1.commitments.latest.localFundingStatus.txOut), ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
         assertEquals(ChannelCloseResponse.Success(closingTx.txid, closingComplete.fees), cmd.replyTo.await())
         return Triple(alice3, bob2, closingTx)
     }
@@ -383,7 +383,7 @@ object TestsHelper {
         assertIs<LNChannel<Negotiating>>(bob3)
         val closingTx = actionsBob3.findPublishTxs().first()
         actionsBob3.hasWatchConfirmed(closingTx.txid)
-        Transaction.correctlySpends(closingTx, mapOf(alice1.commitments.latest.fundingInput to alice1.commitments.latest.localFundingStatus.txOut), ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
+        closingTx.correctlySpends(mapOf(alice1.commitments.latest.fundingInput to alice1.commitments.latest.localFundingStatus.txOut), ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
         assertEquals(ChannelCloseResponse.Success(closingTx.txid, closingComplete.fees), cmd.replyTo.await())
         return Triple(alice2, bob3, closingTx)
     }
@@ -412,15 +412,15 @@ object TestsHelper {
         // We're not claiming the outputs of htlc txs yet.
         assertTrue(localCommitPublished.htlcDelayedOutputs.isEmpty())
         actions1.hasPublishTx(localCommitPublished.commitTx)
-        Transaction.correctlySpends(localCommitPublished.commitTx, mapOf(s.commitments.latest.fundingInput to s.commitments.latest.localFundingStatus.txOut), ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
+        localCommitPublished.commitTx.correctlySpends(mapOf(s.commitments.latest.fundingInput to s.commitments.latest.localFundingStatus.txOut), ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
         assertNotNull(localCommitPublished.localOutput)
         val mainTx = actions1.hasPublishTx(ChannelAction.Blockchain.PublishTx.Type.ClaimLocalDelayedOutputTx)
-        Transaction.correctlySpends(mainTx, localCommitPublished.commitTx, ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
+        mainTx.correctlySpends(localCommitPublished.commitTx, ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
         val htlcSuccessTxs = actions1.findPublishTxs(ChannelAction.Blockchain.PublishTx.Type.HtlcSuccessTx)
         assertEquals(htlcSuccessCount, htlcSuccessTxs.size)
         val htlcTimeoutTxs = actions1.findPublishTxs(ChannelAction.Blockchain.PublishTx.Type.HtlcTimeoutTx)
         assertEquals(htlcTimeoutCount, htlcTimeoutTxs.size)
-        (htlcSuccessTxs + htlcTimeoutTxs).forEach { htlcTx -> Transaction.correctlySpends(htlcTx, localCommitPublished.commitTx, ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS) }
+        (htlcSuccessTxs + htlcTimeoutTxs).forEach { htlcTx -> htlcTx.correctlySpends(localCommitPublished.commitTx, ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS) }
 
         // We watch the confirmation of the commitment transaction.
         val watchConfirmed = actions1.findWatches<WatchConfirmed>()
@@ -478,12 +478,12 @@ object TestsHelper {
         assertEquals(htlcTimeoutCount, remoteCommitPublished.outgoingHtlcs.size)
         assertNotNull(remoteCommitPublished.localOutput)
         val mainTx = actions1.hasPublishTx(ChannelAction.Blockchain.PublishTx.Type.ClaimRemoteDelayedOutputTx)
-        Transaction.correctlySpends(mainTx, rCommitTx, ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
+        mainTx.correctlySpends(rCommitTx, ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
         val htlcSuccessTxs = actions1.findPublishTxs(ChannelAction.Blockchain.PublishTx.Type.ClaimHtlcSuccessTx)
         assertEquals(htlcSuccessCount, htlcSuccessTxs.size)
         val htlcTimeoutTxs = actions1.findPublishTxs(ChannelAction.Blockchain.PublishTx.Type.ClaimHtlcTimeoutTx)
         assertEquals(htlcTimeoutCount, htlcTimeoutTxs.size)
-        (htlcSuccessTxs + htlcTimeoutTxs).forEach { htlcTx -> Transaction.correctlySpends(htlcTx, rCommitTx, ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS) }
+        (htlcSuccessTxs + htlcTimeoutTxs).forEach { htlcTx -> htlcTx.correctlySpends(rCommitTx, ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS) }
 
         // We watch the confirmation of the remote commitment transaction.
         val watchConfirmed = actions1.findWatches<WatchConfirmed>()

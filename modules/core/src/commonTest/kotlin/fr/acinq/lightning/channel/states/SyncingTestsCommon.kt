@@ -31,7 +31,7 @@ class SyncingTestsCommon : LightningTestSuite() {
         assertIs<Closing>(bob1.state)
         // we published a tx to claim our main output
         val claimTx = actions.filterIsInstance<ChannelAction.Blockchain.PublishTx>().map { it.tx }.first()
-        Transaction.correctlySpends(claimTx, aliceCommitTx, ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
+        claimTx.correctlySpends(aliceCommitTx, ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
         actions.hasWatchConfirmed(aliceCommitTx.txid)
         actions.hasWatchOutputSpent(claimTx.txIn.first().outPoint)
     }
@@ -50,7 +50,7 @@ class SyncingTestsCommon : LightningTestSuite() {
         assertIs<Closing>(bob1.state)
         val claimTxs = actions.filterIsInstance<ChannelAction.Blockchain.PublishTx>().map { it.tx }
         assertEquals(claimTxs.size, 2)
-        claimTxs.forEach { Transaction.correctlySpends(it, revokedTx, ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS) }
+        claimTxs.forEach { it.correctlySpends(revokedTx, ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS) }
         actions.hasWatchConfirmed(revokedTx.txid)
         actions.hasWatchOutputsSpent(claimTxs.flatMap { tx -> tx.txIn.map { it.outPoint } }.toSet())
     }

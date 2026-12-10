@@ -883,7 +883,7 @@ class NormalTestsCommon : LightningTestSuite() {
         assertEquals(2, actionsBob1.findPublishTxs().size)
         actionsBob1.hasPublishTx(tx)
         val mainTx = actionsBob1.hasPublishTx(Type.ClaimLocalDelayedOutputTx)
-        Transaction.correctlySpends(mainTx, listOf(tx), ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
+        mainTx.correctlySpends(listOf(tx), ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
 
         assertEquals(1, actionsBob1.findWatches<WatchConfirmed>().count())
         actionsBob1.hasWatchConfirmed(tx.txid)
@@ -904,7 +904,7 @@ class NormalTestsCommon : LightningTestSuite() {
         assertEquals(2, actionsBob1.findPublishTxs().size)
         actionsBob1.hasPublishTx(tx)
         val mainTx = actionsBob1.hasPublishTx(Type.ClaimLocalDelayedOutputTx)
-        Transaction.correctlySpends(mainTx, listOf(tx), ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
+        mainTx.correctlySpends(listOf(tx), ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
 
         assertEquals(1, actionsBob1.findWatches<WatchConfirmed>().count())
         actionsBob1.hasWatchConfirmed(tx.txid)
@@ -926,7 +926,7 @@ class NormalTestsCommon : LightningTestSuite() {
         actions3.findOutgoingMessage<RevokeAndAck>()
         val commitTx = bob3.signCommitTx()
         val commitInput = bob3.commitments.latest.commitInput(bob3.channelKeys)
-        Transaction.correctlySpends(commitTx, mapOf(commitInput.outPoint to commitInput.txOut), ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
+        commitTx.correctlySpends(mapOf(commitInput.outPoint to commitInput.txOut), ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
     }
 
     @Test
@@ -945,7 +945,7 @@ class NormalTestsCommon : LightningTestSuite() {
         actions3.findOutgoingMessage<RevokeAndAck>()
         val commitTx = bob3.signCommitTx()
         val commitInput = bob3.commitments.latest.commitInput(bob3.channelKeys)
-        Transaction.correctlySpends(commitTx, mapOf(commitInput.outPoint to commitInput.txOut), ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
+        commitTx.correctlySpends(mapOf(commitInput.outPoint to commitInput.txOut), ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
     }
 
     @Test
@@ -965,7 +965,7 @@ class NormalTestsCommon : LightningTestSuite() {
         assertEquals(2, actionsBob2.findPublishTxs().count())
         actionsBob2.hasPublishTx(tx)
         val mainTx = actionsBob2.hasPublishTx(Type.ClaimLocalDelayedOutputTx)
-        Transaction.correctlySpends(mainTx, listOf(tx), ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
+        mainTx.correctlySpends(listOf(tx), ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
 
         assertEquals(1, actionsBob2.findWatches<WatchConfirmed>().count())
         actionsBob2.hasWatchConfirmed(tx.txid)
@@ -988,7 +988,7 @@ class NormalTestsCommon : LightningTestSuite() {
         assertEquals(2, actionsBob2.findPublishTxs().count())
         actionsBob2.hasPublishTx(tx)
         val mainTx = actionsBob2.hasPublishTx(Type.ClaimLocalDelayedOutputTx)
-        Transaction.correctlySpends(mainTx, listOf(tx), ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
+        mainTx.correctlySpends(listOf(tx), ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
 
         assertEquals(1, actionsBob2.findWatches<WatchConfirmed>().count())
         actionsBob2.hasWatchConfirmed(tx.txid)
@@ -1879,7 +1879,7 @@ class NormalTestsCommon : LightningTestSuite() {
         val amountClaimed = (listOf(mainTx) + htlcSuccessTxs + htlcTimeoutTxs).map { claimTx ->
             assertEquals(1, claimTx.txIn.size)
             assertEquals(1, claimTx.txOut.size)
-            Transaction.correctlySpends(claimTx, listOf(bobCommitTx), ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
+            claimTx.correctlySpends(listOf(bobCommitTx), ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
             claimTx.txOut[0].amount
         }.sum()
         // at best we have a little less than 500 000 + 250 000 + 100 000 + 50 000 = 900 000 (because fees)
@@ -1950,7 +1950,7 @@ class NormalTestsCommon : LightningTestSuite() {
         val amountClaimed = (listOf(mainTx) + htlcTimeoutTxs).map { claimTx ->
             assertEquals(1, claimTx.txIn.size)
             assertEquals(1, claimTx.txOut.size)
-            Transaction.correctlySpends(claimTx, listOf(bobCommitTx), ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
+            claimTx.correctlySpends(listOf(bobCommitTx), ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
             claimTx.txOut[0].amount
         }.sum()
         // at best we have a little less than 500 000 + 250 000 + 100 000 + 50_000 = 900 000 (because fees)
@@ -2021,7 +2021,7 @@ class NormalTestsCommon : LightningTestSuite() {
         actions1.hasWatchOutputSpent(mainTx.txIn.first().outPoint)
         val penaltyTx = actions1.hasPublishTx(Type.MainPenaltyTx)
         actions1.hasWatchOutputSpent(penaltyTx.txIn.first().outPoint)
-        listOf(mainTx, penaltyTx).forEach { Transaction.correctlySpends(it, revokedTx, ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS) }
+        listOf(mainTx, penaltyTx).forEach { it.correctlySpends(revokedTx, ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS) }
         assertEquals(ChannelAction.Storage.GetHtlcInfos(revokedTx.txid, 4), actions1.find())
 
         val (aliceClosing2, actions2) = aliceClosing1.process(ChannelCommand.Closing.GetHtlcInfosResponse(revokedTx.txid, adds.take(4).map { ChannelAction.Storage.HtlcInfo(alice.channelId, 4, it.paymentHash, it.cltvExpiry) }))
@@ -2032,7 +2032,7 @@ class NormalTestsCommon : LightningTestSuite() {
         val htlcPenaltyTxs = actions2.findPublishTxs()
         assertEquals(4, htlcPenaltyTxs.size)
         assertTrue(htlcPenaltyTxs.all { it.txIn.size == 1 })
-        htlcPenaltyTxs.forEach { Transaction.correctlySpends(it, revokedTx, ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS) }
+        htlcPenaltyTxs.forEach { it.correctlySpends(revokedTx, ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS) }
         val htlcInputs = htlcPenaltyTxs.map { it.txIn.first().outPoint }.toSet()
         assertEquals(4, htlcInputs.size) // each htlc-penalty tx spends a different output
         actions2.hasWatchOutputsSpent(htlcInputs)
@@ -2098,7 +2098,7 @@ class NormalTestsCommon : LightningTestSuite() {
         assertEquals(1, htlcSuccessTxs.size)
         val htlcSuccessTx = htlcSuccessTxs.first()
         actions.hasWatchOutputSpent(htlcSuccessTx.txIn.first().outPoint)
-        Transaction.correctlySpends(htlcSuccessTx, lcp.commitTx, ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
+        htlcSuccessTx.correctlySpends(lcp.commitTx, ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
 
         val (bob1, actions1) = bob.process(ChannelCommand.WatchReceived(WatchSpentTriggered(bob.channelId, WatchSpent.ClosingOutputSpent(htlcSuccessTx.txOut[0].amount), htlcSuccessTx)))
         actions1.hasWatchConfirmed(htlcSuccessTx.txid)
@@ -2109,7 +2109,7 @@ class NormalTestsCommon : LightningTestSuite() {
         assertEquals(setOf(OutPoint(htlcSuccessTx, 0)), bob2.state.localCommitPublished.htlcDelayedOutputs)
         val htlcDelayedTx = actions2.hasPublishTx(Type.HtlcDelayedTx)
         actions2.hasWatchOutputSpent(htlcDelayedTx.txIn.first().outPoint)
-        Transaction.correctlySpends(htlcDelayedTx, htlcSuccessTx, ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
+        htlcDelayedTx.correctlySpends(htlcSuccessTx, ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
     }
 
     @Test
@@ -2295,13 +2295,13 @@ class NormalTestsCommon : LightningTestSuite() {
         assertEquals(5, actions.findPublishTxs().size)
         actions.hasPublishTx(aliceCommitTx)
         val mainTx = actions.hasPublishTx(Type.ClaimLocalDelayedOutputTx)
-        Transaction.correctlySpends(mainTx, aliceCommitTx, ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
+        mainTx.correctlySpends(aliceCommitTx, ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
         val htlcTimeoutTxs = actions.findPublishTxs(Type.HtlcTimeoutTx)
         assertEquals(2, htlcTimeoutTxs.size)
-        htlcTimeoutTxs.forEach { Transaction.correctlySpends(it, aliceCommitTx, ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS) }
+        htlcTimeoutTxs.forEach { it.correctlySpends(aliceCommitTx, ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS) }
         val htlcSuccessTxs = actions.findPublishTxs(Type.HtlcSuccessTx)
         assertEquals(1, htlcSuccessTxs.size)
-        htlcSuccessTxs.forEach { Transaction.correctlySpends(it, aliceCommitTx, ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS) }
+        htlcSuccessTxs.forEach { it.correctlySpends(aliceCommitTx, ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS) }
         actions.hasWatchConfirmed(aliceCommitTx.txid)
         actions.hasWatchOutputSpent(alice4.state.localCommitPublished.localOutput)
         actions.hasWatchOutputsSpent(alice4.state.localCommitPublished.htlcOutputs)
@@ -2310,7 +2310,7 @@ class NormalTestsCommon : LightningTestSuite() {
             val (alice5, actions5) = alice4.process(ChannelCommand.WatchReceived(WatchConfirmedTriggered(alice4.channelId, WatchConfirmed.ClosingTxConfirmed, 42, 3, htlcTx)))
             assertIs<LNChannel<Closing>>(alice5)
             val htlcDelayedTx = actions5.hasPublishTx(Type.HtlcDelayedTx)
-            Transaction.correctlySpends(htlcDelayedTx, listOf(htlcTx), ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
+            htlcDelayedTx.correctlySpends(listOf(htlcTx), ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
             actions5.hasWatchOutputSpent(htlcDelayedTx.txIn.first().outPoint)
             assertTrue(alice5.state.localCommitPublished!!.htlcDelayedOutputs.contains(htlcDelayedTx.txIn.first().outPoint))
         }

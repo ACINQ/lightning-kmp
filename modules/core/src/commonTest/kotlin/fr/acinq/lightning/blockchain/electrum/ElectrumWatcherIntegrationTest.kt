@@ -114,7 +114,7 @@ class ElectrumWatcherIntegrationTest : LightningTestSuite() {
             lockTime = 0
         )
         val spendingTx = bitcoincli.signTransaction(tmp)
-        Transaction.correctlySpends(spendingTx, listOf(tx), ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
+        spendingTx.correctlySpends(listOf(tx), ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
 
         val listener = watcher.openWatchNotificationsFlow()
         watcher.watch(
@@ -161,7 +161,7 @@ class ElectrumWatcherIntegrationTest : LightningTestSuite() {
             lockTime = 0
         )
         val spendingTx = bitcoincli.signTransaction(tmp)
-        Transaction.correctlySpends(spendingTx, listOf(tx), ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
+        spendingTx.correctlySpends(listOf(tx), ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
 
         val listener = watcher.openWatchNotificationsFlow()
         watcher.watch(
@@ -211,7 +211,7 @@ class ElectrumWatcherIntegrationTest : LightningTestSuite() {
                 lockTime = 0
             )
             val signedTx = bitcoincli.signTransaction(tmp)
-            Transaction.correctlySpends(signedTx, listOf(tx), ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
+            signedTx.correctlySpends(listOf(tx), ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
             signedTx
         }
 
@@ -261,7 +261,7 @@ class ElectrumWatcherIntegrationTest : LightningTestSuite() {
                 lockTime = 0
             )
             val signedTx = bitcoincli.signTransaction(tmp)
-            Transaction.correctlySpends(signedTx, listOf(tx), ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
+            signedTx.correctlySpends(listOf(tx), ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
             signedTx
         }
 

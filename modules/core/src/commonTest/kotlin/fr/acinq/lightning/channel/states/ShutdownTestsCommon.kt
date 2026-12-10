@@ -493,10 +493,10 @@ class ShutdownTestsCommon : LightningTestSuite() {
         assertEquals(4, actions.findPublishTxs().size)
         actions.hasPublishTx(aliceCommitTx)
         val mainTx = actions.hasPublishTx(Type.ClaimLocalDelayedOutputTx)
-        Transaction.correctlySpends(mainTx, aliceCommitTx, ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
+        mainTx.correctlySpends(aliceCommitTx, ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
         val htlcTimeoutTxs = actions.findPublishTxs(Type.HtlcTimeoutTx)
         assertEquals(2, htlcTimeoutTxs.size)
-        htlcTimeoutTxs.forEach { Transaction.correctlySpends(it, aliceCommitTx, ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS) }
+        htlcTimeoutTxs.forEach { it.correctlySpends(aliceCommitTx, ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS) }
         actions.hasWatchConfirmed(aliceCommitTx.txid)
         actions.hasWatchOutputSpent(mainTx.txIn.first().outPoint)
         actions.hasWatchOutputsSpent(lcp.htlcOutputs)
@@ -505,7 +505,7 @@ class ShutdownTestsCommon : LightningTestSuite() {
             val (alice1, actions1) = alice.process(ChannelCommand.WatchReceived(WatchConfirmedTriggered(alice.channelId, WatchConfirmed.ClosingTxConfirmed, 42, 3, htlcTx)))
             assertIs<LNChannel<Closing>>(alice1)
             val htlcDelayedTx = actions1.hasPublishTx(Type.HtlcDelayedTx)
-            Transaction.correctlySpends(htlcDelayedTx, htlcTx, ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
+            htlcDelayedTx.correctlySpends(htlcTx, ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
             actions1.hasWatchOutputSpent(htlcDelayedTx.txIn.first().outPoint)
             assertTrue(alice1.state.localCommitPublished!!.htlcDelayedOutputs.contains(htlcDelayedTx.txIn.first().outPoint))
         }

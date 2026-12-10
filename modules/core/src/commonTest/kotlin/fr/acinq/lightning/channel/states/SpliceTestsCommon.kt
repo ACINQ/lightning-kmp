@@ -81,11 +81,11 @@ class SpliceTestsCommon : LightningTestSuite() {
 
         alice4.commitments.active.forEach { c ->
             val commitTx = c.fullySignedCommitTx(alice4.commitments.channelParams, alice4.channelKeys)
-            Transaction.correctlySpends(commitTx, mapOf(c.fundingInput to c.localFundingStatus.txOut), ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
+            commitTx.correctlySpends(mapOf(c.fundingInput to c.localFundingStatus.txOut), ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
         }
         bob4.state.commitments.active.forEach { c ->
             val commitTx = c.fullySignedCommitTx(bob4.commitments.channelParams, bob4.channelKeys)
-            Transaction.correctlySpends(commitTx, mapOf(c.fundingInput to c.localFundingStatus.txOut), ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
+            commitTx.correctlySpends(mapOf(c.fundingInput to c.localFundingStatus.txOut), ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
         }
 
         // Alice fulfills that HTLC in both commitments.
@@ -94,11 +94,11 @@ class SpliceTestsCommon : LightningTestSuite() {
 
         alice6.state.commitments.active.forEach { c ->
             val commitTx = c.fullySignedCommitTx(alice6.commitments.channelParams, alice6.channelKeys)
-            Transaction.correctlySpends(commitTx, mapOf(c.fundingInput to c.localFundingStatus.txOut), ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
+            commitTx.correctlySpends(mapOf(c.fundingInput to c.localFundingStatus.txOut), ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
         }
         bob6.state.commitments.active.forEach { c ->
             val commitTx = c.fullySignedCommitTx(bob6.commitments.channelParams, bob6.channelKeys)
-            Transaction.correctlySpends(commitTx, mapOf(c.fundingInput to c.localFundingStatus.txOut), ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
+            commitTx.correctlySpends(mapOf(c.fundingInput to c.localFundingStatus.txOut), ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
         }
 
         resolveHtlcs(alice6, bob6, htlcs, commitmentsCount = 2)
@@ -116,11 +116,11 @@ class SpliceTestsCommon : LightningTestSuite() {
 
         alice4.commitments.active.forEach { c ->
             val commitTx = c.fullySignedCommitTx(alice4.commitments.channelParams, alice4.channelKeys)
-            Transaction.correctlySpends(commitTx, mapOf(c.fundingInput to c.localFundingStatus.txOut), ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
+            commitTx.correctlySpends(mapOf(c.fundingInput to c.localFundingStatus.txOut), ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
         }
         bob4.state.commitments.active.forEach { c ->
             val commitTx = c.fullySignedCommitTx(bob4.commitments.channelParams, bob4.channelKeys)
-            Transaction.correctlySpends(commitTx, mapOf(c.fundingInput to c.localFundingStatus.txOut), ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
+            commitTx.correctlySpends(mapOf(c.fundingInput to c.localFundingStatus.txOut), ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
         }
 
         // Alice fulfills that HTLC in both commitments.
@@ -129,11 +129,11 @@ class SpliceTestsCommon : LightningTestSuite() {
 
         alice6.state.commitments.active.forEach { c ->
             val commitTx = c.fullySignedCommitTx(alice6.commitments.channelParams, alice6.channelKeys)
-            Transaction.correctlySpends(commitTx, mapOf(c.fundingInput to c.localFundingStatus.txOut), ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
+            commitTx.correctlySpends(mapOf(c.fundingInput to c.localFundingStatus.txOut), ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
         }
         bob6.state.commitments.active.forEach { c ->
             val commitTx = c.fullySignedCommitTx(bob6.commitments.channelParams, bob6.channelKeys)
-            Transaction.correctlySpends(commitTx, mapOf(c.fundingInput to c.localFundingStatus.txOut), ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
+            commitTx.correctlySpends(mapOf(c.fundingInput to c.localFundingStatus.txOut), ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
         }
 
         resolveHtlcs(alice6, bob6, htlcs, commitmentsCount = 2)
@@ -1705,11 +1705,11 @@ class SpliceTestsCommon : LightningTestSuite() {
         // Alice reacts by punishing Bob.
         assertNotNull(rvk.localOutput)
         val mainTx = actionsAlice10.hasPublishTx(ChannelAction.Blockchain.PublishTx.Type.ClaimRemoteDelayedOutputTx)
-        Transaction.correctlySpends(mainTx, bobRevokedCommitTx, ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
+        mainTx.correctlySpends(bobRevokedCommitTx, ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
         actionsAlice10.hasWatchOutputSpent(mainTx.txIn.first().outPoint)
         assertNotNull(rvk.remoteOutput)
         val penaltyTx = actionsAlice10.hasPublishTx(ChannelAction.Blockchain.PublishTx.Type.MainPenaltyTx)
-        Transaction.correctlySpends(penaltyTx, bobRevokedCommitTx, ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
+        penaltyTx.correctlySpends(bobRevokedCommitTx, ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
         actionsAlice10.hasWatchOutputSpent(penaltyTx.txIn.first().outPoint)
         // Alice marks every outgoing HTLC as failed, including the ones that don't appear in the revoked commitment.
         val outgoingHtlcs = htlcs.aliceToBob.map { it.second }.toSet() + setOf(htlcOut1, htlcOut2)
@@ -1727,7 +1727,7 @@ class SpliceTestsCommon : LightningTestSuite() {
         val htlcPenaltyTxs = actionsAlice11.findPublishTxs(ChannelAction.Blockchain.PublishTx.Type.HtlcPenaltyTx)
         assertEquals(htlcs.aliceToBob.size + htlcs.bobToAlice.size, rvk1.htlcOutputs.size)
         assertEquals(rvk1.htlcOutputs, htlcPenaltyTxs.flatMap { tx -> tx.txIn.map { it.outPoint } }.toSet())
-        htlcPenaltyTxs.forEach { Transaction.correctlySpends(it, bobRevokedCommitTx, ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS) }
+        htlcPenaltyTxs.forEach { it.correctlySpends(bobRevokedCommitTx, ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS) }
         actionsAlice11.hasWatchOutputsSpent(rvk1.htlcOutputs)
 
         // The remaining transactions confirm.
@@ -1790,11 +1790,11 @@ class SpliceTestsCommon : LightningTestSuite() {
         // Alice reacts by punishing Bob.
         assertNotNull(rvk.localOutput)
         val mainTx = actionsAlice10.hasPublishTx(ChannelAction.Blockchain.PublishTx.Type.ClaimRemoteDelayedOutputTx)
-        Transaction.correctlySpends(mainTx, bobRevokedCommitTx, ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
+        mainTx.correctlySpends(bobRevokedCommitTx, ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
         actionsAlice10.hasWatchOutputSpent(mainTx.txIn.first().outPoint)
         assertNotNull(rvk.remoteOutput)
         val penaltyTx = actionsAlice10.hasPublishTx(ChannelAction.Blockchain.PublishTx.Type.MainPenaltyTx)
-        Transaction.correctlySpends(penaltyTx, bobRevokedCommitTx, ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
+        penaltyTx.correctlySpends(bobRevokedCommitTx, ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
         actionsAlice10.hasWatchOutputSpent(penaltyTx.txIn.first().outPoint)
         // Alice marks every outgoing HTLC as failed, including the ones that don't appear in the revoked commitment.
         val outgoingHtlcs = htlcs.aliceToBob.map { it.second }.toSet() + setOf(htlcOut1, htlcOut2)
@@ -1812,7 +1812,7 @@ class SpliceTestsCommon : LightningTestSuite() {
         val htlcPenaltyTxs = actionsAlice11.findPublishTxs(ChannelAction.Blockchain.PublishTx.Type.HtlcPenaltyTx)
         assertEquals(htlcs.aliceToBob.size + htlcs.bobToAlice.size, rvk1.htlcOutputs.size)
         assertEquals(rvk1.htlcOutputs, htlcPenaltyTxs.flatMap { tx -> tx.txIn.map { it.outPoint } }.toSet())
-        htlcPenaltyTxs.forEach { Transaction.correctlySpends(it, bobRevokedCommitTx, ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS) }
+        htlcPenaltyTxs.forEach { it.correctlySpends(bobRevokedCommitTx, ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS) }
         actionsAlice11.hasWatchOutputsSpent(rvk1.htlcOutputs)
 
         // The remaining transactions confirm.
@@ -1896,11 +1896,11 @@ class SpliceTestsCommon : LightningTestSuite() {
         // Alice reacts by punishing Bob.
         assertNotNull(rvk.localOutput)
         val mainTx = actionsAlice13.hasPublishTx(ChannelAction.Blockchain.PublishTx.Type.ClaimRemoteDelayedOutputTx)
-        Transaction.correctlySpends(mainTx, bobRevokedCommitTx, ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
+        mainTx.correctlySpends(bobRevokedCommitTx, ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
         actionsAlice13.hasWatchOutputSpent(mainTx.txIn.first().outPoint)
         assertNotNull(rvk.remoteOutput)
         val penaltyTx = actionsAlice13.hasPublishTx(ChannelAction.Blockchain.PublishTx.Type.MainPenaltyTx)
-        Transaction.correctlySpends(penaltyTx, bobRevokedCommitTx, ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
+        penaltyTx.correctlySpends(bobRevokedCommitTx, ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
         actionsAlice13.hasWatchOutputSpent(penaltyTx.txIn.first().outPoint)
         // Alice marks every outgoing HTLC as failed, including the ones that don't appear in the revoked commitment.
         val addSettled = actionsAlice13.filterIsInstance<ChannelAction.ProcessCmdRes.AddSettledFail>()
@@ -1918,7 +1918,7 @@ class SpliceTestsCommon : LightningTestSuite() {
         val htlcPenaltyTxs = actionsAlice14.findPublishTxs(ChannelAction.Blockchain.PublishTx.Type.HtlcPenaltyTx)
         assertEquals(htlcs.aliceToBob.size + htlcs.bobToAlice.size, rvk1.htlcOutputs.size)
         assertEquals(rvk1.htlcOutputs, htlcPenaltyTxs.flatMap { tx -> tx.txIn.map { it.outPoint } }.toSet())
-        htlcPenaltyTxs.forEach { Transaction.correctlySpends(it, bobRevokedCommitTx, ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS) }
+        htlcPenaltyTxs.forEach { it.correctlySpends(bobRevokedCommitTx, ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS) }
 
         // The remaining transactions confirm.
         val (alice15, _) = alice14.process(ChannelCommand.WatchReceived(WatchConfirmedTriggered(alice0.channelId, WatchConfirmed.ClosingTxConfirmed, 57, 0, bobRevokedCommitTx)))
@@ -2231,7 +2231,7 @@ class SpliceTestsCommon : LightningTestSuite() {
             // Spend our outputs from the remote commitment.
             actions1.has<ChannelAction.Storage.StoreState>()
             val claimRemoteDelayedOutputTx = actions1.hasPublishTx(ChannelAction.Blockchain.PublishTx.Type.ClaimRemoteDelayedOutputTx)
-            Transaction.correctlySpends(claimRemoteDelayedOutputTx, remoteCommitTx, ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
+            claimRemoteDelayedOutputTx.correctlySpends(remoteCommitTx, ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
             actions1.hasWatchConfirmed(remoteCommitTx.txid)
             actions1.hasWatchOutputSpent(claimRemoteDelayedOutputTx.txIn.first().outPoint)
             assertEquals(commitment.localCommit.spec.htlcs.outgoings().size, actions1.findPublishTxs(ChannelAction.Blockchain.PublishTx.Type.ClaimHtlcTimeoutTx).size)
@@ -2298,11 +2298,11 @@ class SpliceTestsCommon : LightningTestSuite() {
             assertNotNull(rvk)
             assertNotNull(rvk.localOutput)
             val mainTx = actionsAlice2.hasPublishTx(ChannelAction.Blockchain.PublishTx.Type.ClaimRemoteDelayedOutputTx)
-            Transaction.correctlySpends(mainTx, bobCommitTx, ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
+            mainTx.correctlySpends(bobCommitTx, ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
             actionsAlice2.hasWatchOutputSpent(mainTx.txIn.first().outPoint)
             assertNotNull(rvk.remoteOutput)
             val penaltyTx = actionsAlice2.hasPublishTx(ChannelAction.Blockchain.PublishTx.Type.MainPenaltyTx)
-            Transaction.correctlySpends(penaltyTx, bobCommitTx, ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
+            penaltyTx.correctlySpends(bobCommitTx, ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
             actionsAlice2.hasWatchOutputSpent(penaltyTx.txIn.first().outPoint)
             actionsAlice2.hasWatchConfirmed(bobCommitTx.txid).also { assertEquals(WatchConfirmed.ClosingTxConfirmed, it.event) }
             assertEquals(actionsAlice2.find<ChannelAction.Storage.GetHtlcInfos>().revokedCommitTxId, bobCommitTx.txid)

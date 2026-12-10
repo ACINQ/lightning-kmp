@@ -64,7 +64,7 @@ class FinalWallet(
         // of the pubkey hash), but the actual script that is evaluated by the script engine, in this case a PAY2PKH script
         val publicKey = privateKey.publicKey()
         val pubKeyScript = Script.pay2pkh(publicKey)
-        val sig = Transaction.signInput(tx, inputIndex, pubKeyScript, SigHash.SIGHASH_ALL, utxo.amount, SigVersion.SIGVERSION_WITNESS_V0, privateKey)
+        val sig = tx.signInput(inputIndex, pubKeyScript, SigHash.SIGHASH_ALL, utxo.amount, SigVersion.SIGVERSION_WITNESS_V0, privateKey)
         val witness = Script.witnessPay2wpkh(publicKey, sig.byteVector())
         return tx.updateWitness(inputIndex, witness)
     }

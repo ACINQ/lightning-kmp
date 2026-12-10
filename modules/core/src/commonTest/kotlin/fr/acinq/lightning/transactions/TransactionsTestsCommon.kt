@@ -174,7 +174,7 @@ class TransactionsTestsCommon : LightningTestSuite() {
                     txInfo.aggregateSigs(localFundingPriv.publicKey(), remoteFundingPriv.publicKey(), localPartialSig, remotePartialSig, mapOf()).right!!
                 }
             }
-            Transaction.correctlySpends(commitTx, listOf(fundingTx), ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
+            commitTx.correctlySpends(listOf(fundingTx), ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
             // We check the expected weight of the commit input:
             val commitInputWeight = commitTx.txIn.first().weight()
             checkExpectedWeight(commitInputWeight, commitmentFormat.fundingInputWeight, commitmentFormat)
@@ -200,21 +200,21 @@ class TransactionsTestsCommon : LightningTestSuite() {
             val localMain = Transactions.ClaimLocalDelayedOutputTx.createUnsignedTx(localKeys, commitTx, localDustLimit, toLocalDelay, finalScript, feerate, commitmentFormat).map { it.sign().tx }.right
             assertNotNull(localMain)
             checkExpectedWeight(localMain.weight(), commitmentFormat.toLocalDelayedWeight, commitmentFormat)
-            Transaction.correctlySpends(localMain, listOf(commitTx), ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
+            localMain.correctlySpends(listOf(commitTx), ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
         }
         run {
             // remote spends main delayed output
             val remoteMain = Transactions.ClaimRemoteDelayedOutputTx.createUnsignedTx(remoteKeys, commitTx, localDustLimit, finalScript, feerate, commitmentFormat).map { it.sign().tx }.right
             assertNotNull(remoteMain)
             checkExpectedWeight(remoteMain.weight(), commitmentFormat.toRemoteWeight, commitmentFormat)
-            Transaction.correctlySpends(remoteMain, listOf(commitTx), ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
+            remoteMain.correctlySpends(listOf(commitTx), ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
         }
         run {
             // remote spends local main delayed output with revocation key
             val mainPenalty = Transactions.MainPenaltyTx.createUnsignedTx(remoteKeys, localRevocationPriv, commitTx, localDustLimit, finalScript, toLocalDelay, feerate, commitmentFormat).map { it.sign().tx }.right
             assertNotNull(mainPenalty)
             checkExpectedWeight(mainPenalty.weight(), commitmentFormat.mainPenaltyWeight, commitmentFormat)
-            Transaction.correctlySpends(mainPenalty, listOf(commitTx), ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
+            mainPenalty.correctlySpends(listOf(commitTx), ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
         }
         run {
             // local spends received htlc with HTLC-timeout tx
@@ -222,7 +222,7 @@ class TransactionsTestsCommon : LightningTestSuite() {
                 val remoteSig = htlcTimeoutTx.localSig(remoteKeys)
                 assertTrue(htlcTimeoutTx.checkRemoteSig(localKeys, remoteSig))
                 val signedTx = htlcTimeoutTx.sign(localKeys, remoteSig).tx
-                Transaction.correctlySpends(signedTx, listOf(commitTx), ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
+                signedTx.correctlySpends(listOf(commitTx), ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
                 // local detects when remote doesn't use the right sighash flags
                 val invalidSighash = when (commitmentFormat) {
                     Transactions.CommitmentFormat.AnchorOutputs, Transactions.CommitmentFormat.SimpleTaprootChannels -> listOf(
@@ -243,7 +243,7 @@ class TransactionsTestsCommon : LightningTestSuite() {
             val htlcDelayed = Transactions.HtlcDelayedTx.createUnsignedTx(localKeys, htlcTimeoutTxs[1].tx, localDustLimit, toLocalDelay, finalScript, feerate, commitmentFormat).map { it.sign().tx }.right
             assertNotNull(htlcDelayed)
             checkExpectedWeight(htlcDelayed.weight(), commitmentFormat.htlcDelayedWeight, commitmentFormat)
-            Transaction.correctlySpends(htlcDelayed, listOf(htlcTimeoutTxs[1].tx), ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
+            htlcDelayed.correctlySpends(listOf(htlcTimeoutTxs[1].tx), ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
             // local can't claim delayed output of htlc3 timeout tx because it is below the dust limit
             val htlcDelayed1 = Transactions.HtlcDelayedTx.createUnsignedTx(localKeys, htlcTimeoutTxs[0].tx, localDustLimit, toLocalDelay, finalScript, feerate, commitmentFormat)
             assertEquals(Either.Left(Transactions.TxGenerationSkipped.AmountBelowDustLimit), htlcDelayed1)
@@ -254,7 +254,7 @@ class TransactionsTestsCommon : LightningTestSuite() {
                 val preimage = paymentPreimageMap[htlcSuccessTx.paymentHash]!!
                 val remoteSig = htlcSuccessTx.localSig(remoteKeys)
                 val signedTx = htlcSuccessTx.sign(localKeys, remoteSig, preimage).tx
-                Transaction.correctlySpends(signedTx, listOf(commitTx), ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
+                signedTx.correctlySpends(listOf(commitTx), ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
                 assertTrue(htlcSuccessTx.checkRemoteSig(localKeys, remoteSig))
                 // local detects when remote doesn't use the right sighash flags
                 val invalidSighash = when (commitmentFormat) {
@@ -278,8 +278,8 @@ class TransactionsTestsCommon : LightningTestSuite() {
             val htlcDelayedB = Transactions.HtlcDelayedTx.createUnsignedTx(localKeys, htlcSuccessTxs[2].tx, localDustLimit, toLocalDelay, finalScript, feerate, commitmentFormat).map { it.sign().tx }.right
             assertNotNull(htlcDelayedB)
             listOf(htlcDelayedA, htlcDelayedB).forEach { checkExpectedWeight(it.weight(), commitmentFormat.htlcDelayedWeight, commitmentFormat) }
-            Transaction.correctlySpends(htlcDelayedA, listOf(htlcSuccessTxs[1].tx), ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
-            Transaction.correctlySpends(htlcDelayedB, listOf(htlcSuccessTxs[2].tx), ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
+            htlcDelayedA.correctlySpends(listOf(htlcSuccessTxs[1].tx), ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
+            htlcDelayedB.correctlySpends(listOf(htlcSuccessTxs[2].tx), ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
             // local can't claim delayed output of htlc4 success tx because it is below the dust limit
             val htlcDelayedC = Transactions.HtlcDelayedTx.createUnsignedTx(localKeys, htlcSuccessTxs[0].tx, localDustLimit, toLocalDelay, finalScript, feerate, commitmentFormat)
             assertEquals(Either.Left(Transactions.TxGenerationSkipped.AmountBelowDustLimit), htlcDelayedC)
@@ -291,7 +291,7 @@ class TransactionsTestsCommon : LightningTestSuite() {
                 val htlcTx = Transactions.ClaimHtlcSuccessTx.createUnsignedTx(remoteKeys, commitTx, localDustLimit, commitTxOutputs, finalScript, htlc, preimage, feerate, commitmentFormat).map { it.sign().tx }.right
                 assertNotNull(htlcTx)
                 checkExpectedWeight(htlcTx.weight(), commitmentFormat.claimHtlcSuccessWeight, commitmentFormat)
-                Transaction.correctlySpends(htlcTx, listOf(commitTx), ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
+                htlcTx.correctlySpends(listOf(commitTx), ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
             }
         }
         run {
@@ -299,7 +299,7 @@ class TransactionsTestsCommon : LightningTestSuite() {
             val penaltyTx = Transactions.ClaimHtlcDelayedOutputPenaltyTx.createUnsignedTxs(remoteKeys, localRevocationPriv, htlcTimeoutTxs[1].tx, localDustLimit, toLocalDelay, finalScript, feerate, commitmentFormat).first().right?.sign()?.tx
             assertNotNull(penaltyTx)
             checkExpectedWeight(penaltyTx.weight(), commitmentFormat.claimHtlcPenaltyWeight, commitmentFormat)
-            Transaction.correctlySpends(penaltyTx, listOf(htlcTimeoutTxs[1].tx), ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
+            penaltyTx.correctlySpends(listOf(htlcTimeoutTxs[1].tx), ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
             // remote can't claim revoked output of htlc3's htlc-timeout tx because it is below the dust limit
             val penaltyTx1 = Transactions.ClaimHtlcDelayedOutputPenaltyTx.createUnsignedTxs(remoteKeys, localRevocationPriv, htlcTimeoutTxs[0].tx, localDustLimit, toLocalDelay, finalScript, feerate, commitmentFormat)
             assertEquals(1, penaltyTx1.size)
@@ -311,7 +311,7 @@ class TransactionsTestsCommon : LightningTestSuite() {
                 val htlcTx = Transactions.ClaimHtlcTimeoutTx.createUnsignedTx(remoteKeys, commitTx, localDustLimit, commitTxOutputs, finalScript, htlc, feerate, commitmentFormat).map { it.sign().tx }.right
                 assertNotNull(htlcTx)
                 checkExpectedWeight(htlcTx.weight(), commitmentFormat.claimHtlcTimeoutWeight, commitmentFormat)
-                Transaction.correctlySpends(htlcTx, listOf(commitTx), ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
+                htlcTx.correctlySpends(listOf(commitTx), ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
             }
         }
         run {
@@ -321,8 +321,8 @@ class TransactionsTestsCommon : LightningTestSuite() {
             val penaltyTxB = Transactions.ClaimHtlcDelayedOutputPenaltyTx.createUnsignedTxs(remoteKeys, localRevocationPriv, htlcSuccessTxs[2].tx, localDustLimit, toLocalDelay, finalScript, feerate, commitmentFormat).first().right?.sign()?.tx
             assertNotNull(penaltyTxB)
             listOf(penaltyTxA, penaltyTxB).forEach { checkExpectedWeight(it.weight(), commitmentFormat.claimHtlcPenaltyWeight, commitmentFormat) }
-            Transaction.correctlySpends(penaltyTxA, listOf(htlcSuccessTxs[1].tx), ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
-            Transaction.correctlySpends(penaltyTxB, listOf(htlcSuccessTxs[2].tx), ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
+            penaltyTxA.correctlySpends(listOf(htlcSuccessTxs[1].tx), ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
+            penaltyTxB.correctlySpends(listOf(htlcSuccessTxs[2].tx), ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
             // remote can't claim revoked output of htlc4's htlc-success tx because it is below the dust limit
             val penaltyTx1 = Transactions.ClaimHtlcDelayedOutputPenaltyTx.createUnsignedTxs(remoteKeys, localRevocationPriv, htlcSuccessTxs[0].tx, localDustLimit, toLocalDelay, finalScript, feerate, commitmentFormat)
             assertEquals(1, penaltyTx1.size)
@@ -347,7 +347,7 @@ class TransactionsTestsCommon : LightningTestSuite() {
             }
             claimed.forEach { penaltyTx ->
                 checkExpectedWeight(penaltyTx.weight(), commitmentFormat.claimHtlcPenaltyWeight, commitmentFormat)
-                Transaction.correctlySpends(penaltyTx, listOf(aggregatedHtlcTx), ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
+                penaltyTx.correctlySpends(listOf(aggregatedHtlcTx), ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
             }
         }
         run {
@@ -362,7 +362,7 @@ class TransactionsTestsCommon : LightningTestSuite() {
                     commitmentFormat.htlcReceivedPenaltyWeight
                 }
                 checkExpectedWeight(penaltyTx.tx.weight(), expectedWeight, commitmentFormat)
-                Transaction.correctlySpends(penaltyTx.tx, listOf(commitTx), ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
+                penaltyTx.tx.correctlySpends(listOf(commitTx), ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
             }
         }
     }
@@ -399,7 +399,7 @@ class TransactionsTestsCommon : LightningTestSuite() {
             val serverSig = userWallet.legacySwapInProtocol.signSwapInputServer(fundingTx, 0, swapInTx.txOut.first(), serverKey)
             val witness = userWallet.legacySwapInProtocol.witness(userSig, serverSig)
             val signedTx = fundingTx.updateWitness(0, witness)
-            Transaction.correctlySpends(signedTx, listOf(swapInTx), ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
+            signedTx.correctlySpends(listOf(swapInTx), ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
         }
         // Or it can be spent with only the user's signature, after a delay.
         run {
@@ -412,7 +412,7 @@ class TransactionsTestsCommon : LightningTestSuite() {
             val userSig = userWallet.signSwapInputUserLegacy(fundingTx, 0, swapInTx.txOut)
             val witness = userWallet.legacySwapInProtocol.witnessRefund(userSig)
             val signedTx = fundingTx.updateWitness(0, witness)
-            Transaction.correctlySpends(signedTx, listOf(swapInTx), ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
+            signedTx.correctlySpends(listOf(swapInTx), ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
         }
     }
 
@@ -456,7 +456,7 @@ class TransactionsTestsCommon : LightningTestSuite() {
             val witness = swapInProtocol.witness(tx, 0, swapInTx.txOut, userNonce.second, serverNonce.second, userSig, serverSig).right
             assertNotNull(witness)
             val signedTx = tx.updateWitness(0, witness)
-            Transaction.correctlySpends(signedTx, swapInTx, ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
+            signedTx.correctlySpends(swapInTx, ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
         }
 
         // Or it can be spent with only the user's signature, after a delay.
@@ -469,7 +469,7 @@ class TransactionsTestsCommon : LightningTestSuite() {
             )
             val sig = swapInProtocol.signSwapInputRefund(tx, 0, swapInTx.txOut, userRefundPrivateKey)
             val signedTx = tx.updateWitness(0, swapInProtocol.witnessRefund(sig))
-            Transaction.correctlySpends(signedTx, swapInTx, ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
+            signedTx.correctlySpends(swapInTx, ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
         }
     }
 
