@@ -361,6 +361,41 @@ class PeerTest : LightningTestSuite() {
     }
 
     @Test
+    fun `open channel -- aborted by peer after signing`() = runSuspendTest {
+        val nodeParams = Pair(TestConstants.Alice.nodeParams, TestConstants.Bob.nodeParams)
+        val walletParams = Pair(TestConstants.Alice.walletParams, TestConstants.Bob.walletParams)
+        val (alice, bob, alice2bob, bob2alice) = newPeers(this, nodeParams, walletParams, automateMessaging = false)
+
+        val wallet = createWallet(nodeParams.first.keyManager, 300_000.sat).second
+        alice.send(OpenChannel(250_000.sat, wallet, FeeratePerKw(2500.sat)))
+
+        val open = alice2bob.expect<OpenDualFundedChannel>()
+        bob.forward(open)
+        val accept = bob2alice.expect<AcceptDualFundedChannel>()
+        alice.forward(accept)
+        val txAddInput = alice2bob.expect<TxAddInput>()
+        bob.forward(txAddInput)
+        val txCompleteBob1 = bob2alice.expect<TxComplete>()
+        alice.forward(txCompleteBob1)
+        val txAddOutput = alice2bob.expect<TxAddOutput>()
+        bob.forward(txAddOutput)
+        val txCompleteBob2 = bob2alice.expect<TxComplete>()
+        alice.forward(txCompleteBob2)
+        alice2bob.expect<TxComplete>()
+        // Alice has signed the funding transaction and stored the channel.
+        alice2bob.expect<CommitSig>()
+        val (channelId, _) = alice.expectState<WaitForFundingSigned>()
+        assertEquals(listOf(channelId), alice.db.channels.listLocalChannels().map { it.channelId })
+
+        // Bob aborts after Alice has signed (e.g. because he rejects some of her inputs).
+        alice.forward(TxAbort(channelId, "inputs rejected"))
+        alice2bob.expect<TxAbort>()
+        alice.expectState<Aborted>()
+        // The channel must be removed, otherwise it would be restored (and its inputs reserved) when restarting.
+        assertTrue(alice.db.channels.listLocalChannels().isEmpty())
+    }
+
+    @Test
     fun `swap funds into a channel`() = runSuspendTest {
         val nodeParams = Pair(TestConstants.Alice.nodeParams, TestConstants.Bob.nodeParams)
         nodeParams.second.liquidityPolicy.emit(LiquidityPolicy.Auto(inboundLiquidityTarget = 100_000.sat, maxAbsoluteFee = 20_000.sat, maxRelativeFeeBasisPoints = 1000, skipAbsoluteFeeCheck = false, maxAllowedFeeCredit = 0.msat))
