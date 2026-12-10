@@ -1463,6 +1463,17 @@ class Peer(
                                 val (state1, actions) = state.process(event1)
                                 _channels = _channels + (msg.channelId to state1)
                                 processActions(msg.channelId, peerConnection, actions, state1)
+                                if (msg is TxAbort) {
+                                    // If our peer aborts after we've signed, the funding attempt has already been reported as successful:
+                                    // we must release its wallet inputs ourselves, otherwise they stay reserved until we restart.
+                                    val before = SwapInManager.reservedWalletInputs(listOfNotNull(state as? PersistedChannelState))
+                                    val after = SwapInManager.reservedWalletInputs(listOfNotNull(state1 as? PersistedChannelState))
+                                    val released = before - after
+                                    if (released.isNotEmpty()) {
+                                        logger.info { "our peer aborted a signed funding attempt: releasing ${released.size} wallet inputs" }
+                                        swapInCommands.send(SwapInCommand.UnlockWalletInputs(released))
+                                    }
+                                }
                             } ?: run {
                                 logger.error { "received ${msg::class.simpleName} for unknown channel ${msg.channelId}" }
                                 peerConnection?.send(Error(msg.channelId, "unknown channel"))
