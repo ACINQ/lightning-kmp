@@ -995,6 +995,11 @@ data class InteractiveTxSession(
             return InteractiveTxSessionAction.InvalidTxSharedOutput(fundingParams.channelId)
         }
         val sharedOutput = sharedOutputs.first()
+        if (sharedOutput.amount != fundingParams.fundingAmount) {
+            // The shared output amount is computed from the balances in msat, which can overflow with a huge contribution:
+            // we would sign commitment transactions that don't spend the actual funding output.
+            return InteractiveTxSessionAction.InvalidTxSharedAmount(fundingParams.channelId, sharedOutput.serialId, sharedOutput.amount, fundingParams.fundingAmount)
+        }
         if (sharedOutput.localAmount < 0.msat || sharedOutput.remoteAmount < 0.msat) {
             // A contribution larger than the corresponding balance would create a commitment transaction that cannot be published.
             return InteractiveTxSessionAction.InvalidTxBalances(fundingParams.channelId, sharedOutput.localAmount, sharedOutput.remoteAmount)
