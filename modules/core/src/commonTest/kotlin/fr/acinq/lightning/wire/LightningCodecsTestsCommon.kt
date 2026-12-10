@@ -539,6 +539,7 @@ class LightningCodecsTestsCommon : LightningTestSuite() {
             TxAckRbf(channelId2, TlvStream(TxAckRbfTlv.SharedOutputContributionTlv((-250_000).sat), TxAckRbfTlv.RequireConfirmedInputsTlv)) to ByteVector("0049 bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb 0008fffffffffffc2f70 0200"),
             TxAbort(channelId1, "") to ByteVector("004a aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa 0000"),
             TxAbort(channelId1, "internal error") to ByteVector("004a aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa 000e 696e7465726e616c206572726f72"),
+            TxAbort(channelId1, ByteVector.empty, TlvStream(TxAbortTlv.RejectedSwapInInputs(listOf(OutPoint(TxHash("1111111111111111111111111111111111111111111111111111111111111111"), 3), OutPoint(TxHash("2222222222222222222222222222222222222222222222222222222222222222"), 0x01020304))))) to ByteVector("004a aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa 0000 fd045948 1111111111111111111111111111111111111111111111111111111111111111 00000003 2222222222222222222222222222222222222222222222222222222222222222 01020304"),
             // @formatter:on
         )
         testCases.forEach { (message, bin) ->
@@ -868,6 +869,25 @@ class LightningCodecsTestsCommon : LightningTestSuite() {
             AddFeeCredit(Block.RegtestGenesisBlock.hash, preimages.first()) to Hex.decode("a055 06226e46111a0b59caaf126043eb5bbf28c34f3a5e332a1fc7b2b73cf188910f 6962570ba49642729d77020821f55a492f5df092f3777e75f9740e5b6efec08f"),
             CurrentFeeCredit(Block.RegtestGenesisBlock.hash, 0.msat) to Hex.decode("a056 06226e46111a0b59caaf126043eb5bbf28c34f3a5e332a1fc7b2b73cf188910f 0000000000000000"),
             CurrentFeeCredit(Block.RegtestGenesisBlock.hash, 20_000_000.msat) to Hex.decode("a056 06226e46111a0b59caaf126043eb5bbf28c34f3a5e332a1fc7b2b73cf188910f 0000000001312d00"),
+            // @formatter:on
+        )
+        testCases.forEach {
+            val decoded = LightningMessage.decode(it.second)
+            assertNotNull(decoded)
+            assertEquals(it.first, decoded)
+            val encoded = LightningMessage.encode(decoded)
+            assertContentEquals(it.second, encoded)
+        }
+    }
+
+    @Test
+    fun `encode - decode swap-in refund messages`() {
+        val (g, g2) = Pair(PublicKey.fromHex("0279be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798"), PublicKey.fromHex("02c6047f9441ed7d6d3045406e95c07cd85c778e4b8cef3ca7abac09b95c709ee5"))
+        val testCases = listOf(
+            // @formatter:off
+            SwapInRefundRequest(Block.RegtestGenesisBlock.hash, listOf(OutPoint(TxHash("1111111111111111111111111111111111111111111111111111111111111111"), 3)), ByteVector("00142222222222222222222222222222222222222222"), FeeratePerKw(2500.sat), listOf(TxAddInputTlv.SwapInParams(g, g2, g, 2590)), listOf(IndividualNonce(g.value.toByteArray() + g2.value.toByteArray()))) to Hex.decode("88d5 06226e46111a0b59caaf126043eb5bbf28c34f3a5e332a1fc7b2b73cf188910f 0001 1111111111111111111111111111111111111111111111111111111111111111 00000003 0016 00142222222222222222222222222222222222222222 000009c4 6542 0279be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f8179802c6047f9441ed7d6d3045406e95c07cd85c778e4b8cef3ca7abac09b95c709ee5 fd045567 0279be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798 02c6047f9441ed7d6d3045406e95c07cd85c778e4b8cef3ca7abac09b95c709ee5 0279be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798 00000a1e"),
+            SwapInRefundSignatures(Block.RegtestGenesisBlock.hash, TxId("4444444444444444444444444444444444444444444444444444444444444444"), listOf(TxSignaturesTlv.PartialSignature(ByteVector32("3333333333333333333333333333333333333333333333333333333333333333"), IndividualNonce(g.value.toByteArray() + g2.value.toByteArray()), IndividualNonce(g2.value.toByteArray() + g.value.toByteArray())), TxSignaturesTlv.PartialSignature(ByteVector32("5555555555555555555555555555555555555555555555555555555555555555"), IndividualNonce(g2.value.toByteArray() + g.value.toByteArray()), IndividualNonce(g.value.toByteArray() + g2.value.toByteArray())))) to Hex.decode("88d7 06226e46111a0b59caaf126043eb5bbf28c34f3a5e332a1fc7b2b73cf188910f 4444444444444444444444444444444444444444444444444444444444444444 fd0261fd0148 3333333333333333333333333333333333333333333333333333333333333333 0279be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f8179802c6047f9441ed7d6d3045406e95c07cd85c778e4b8cef3ca7abac09b95c709ee5 02c6047f9441ed7d6d3045406e95c07cd85c778e4b8cef3ca7abac09b95c709ee50279be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798 5555555555555555555555555555555555555555555555555555555555555555 02c6047f9441ed7d6d3045406e95c07cd85c778e4b8cef3ca7abac09b95c709ee50279be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798 0279be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f8179802c6047f9441ed7d6d3045406e95c07cd85c778e4b8cef3ca7abac09b95c709ee5"),
+            SwapInRefundFailure(Block.RegtestGenesisBlock.hash, "invalid input") to Hex.decode("88d9 06226e46111a0b59caaf126043eb5bbf28c34f3a5e332a1fc7b2b73cf188910f 000d 696e76616c696420696e707574"),
             // @formatter:on
         )
         testCases.forEach {

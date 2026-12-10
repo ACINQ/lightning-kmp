@@ -258,14 +258,16 @@ class WaitForFundingSignedTestsCommon : LightningTestSuite() {
         val (alice, _, bob, _) = init()
         run {
             val (alice1, actionsAlice1) = alice.process(ChannelCommand.MessageReceived(TxAbort(alice.channelId, "changed my mind")))
-            assertEquals(actionsAlice1.size, 1)
+            assertEquals(actionsAlice1.size, 2)
             actionsAlice1.hasOutgoingMessage<TxAbort>()
+            actionsAlice1.find<ChannelAction.Storage.RemoveChannel>().also { assertEquals(alice.channelId, it.data.channelId) }
             assertIs<Aborted>(alice1.state)
         }
         run {
             val (bob1, actionsBob1) = bob.process(ChannelCommand.MessageReceived(TxAbort(bob.channelId, "changed my mind")))
-            assertEquals(actionsBob1.size, 1)
+            assertEquals(actionsBob1.size, 2)
             actionsBob1.hasOutgoingMessage<TxAbort>()
+            actionsBob1.find<ChannelAction.Storage.RemoveChannel>().also { assertEquals(bob.channelId, it.data.channelId) }
             assertIs<Aborted>(bob1.state)
         }
     }

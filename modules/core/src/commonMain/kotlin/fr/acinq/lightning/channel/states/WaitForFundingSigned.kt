@@ -85,7 +85,12 @@ data class WaitForFundingSigned(
                 }
                 is TxAbort -> {
                     logger.warning { "our peer aborted the dual funding flow: ascii='${cmd.message.toAscii()}' bin=${cmd.message.data.toHex()}" }
-                    Pair(Aborted, listOf(ChannelAction.Message.Send(TxAbort(channelId, DualFundingAborted(channelId, "requested by peer").message))))
+                    // We've already stored this channel: we must remove it, otherwise we would restore it when restarting.
+                    val actions = listOf(
+                        ChannelAction.Storage.RemoveChannel(this@WaitForFundingSigned),
+                        ChannelAction.Message.Send(TxAbort(channelId, DualFundingAborted(channelId, "requested by peer").message)),
+                    )
+                    Pair(Aborted, actions)
                 }
                 is Error -> handleRemoteError(cmd.message)
                 else -> unhandled(cmd)

@@ -16,6 +16,8 @@ import fr.acinq.lightning.utils.sat
 internal sealed class SwapInCommand {
     data class TrySwapIn(val currentBlockHeight: Int, val wallet: WalletState, val swapInParams: SwapInParams) : SwapInCommand()
     data class UnlockWalletInputs(val inputs: Set<OutPoint>) : SwapInCommand()
+    /** Our peer rejected some of our swap-in inputs: they must never be used for swaps again. */
+    data class MarkRejected(val inputs: Set<OutPoint>) : SwapInCommand()
 }
 
 /**
@@ -26,14 +28,48 @@ internal sealed class SwapInCommand {
  * Since we don't have an easy way of asking electrum to check for double-spends, we would end up with channels that are stuck waiting for confirmations.
  * This generally wouldn't be a security issue (only one of the funding attempts would succeed), unless 0-conf is used and our LSP is malicious.
  *
+ * It also keeps track of inputs that our peer rejected: those are never used
+ * for swaps again, but can be cooperatively refunded. They are unrelated to reserved inputs, and are never unlocked.
+ * They are not persisted: after a restart, our peer will reject them again when we try to swap them.
+ *
  * Note: this object is *not* thread-safe and should be used in a dedicated coroutine.
  */
 class SwapInManager(private var reservedUtxos: Set<OutPoint>, private val logger: MDCLogger) {
     constructor(bootChannels: List<PersistedChannelState>, logger: MDCLogger) : this(reservedWalletInputs(bootChannels), logger)
 
+    private var rejectedUtxos: Set<OutPoint> = emptySet()
+
+    // When our peer rejects some of the inputs of a funding attempt, we retry with the other inputs as soon as they are
+    // unlocked, instead of waiting for the next swap trigger (e.g. a new block).
+    private var lastTrySwapIn: SwapInCommand.TrySwapIn? = null
+
+    /** Inputs that our peer rejected. */
+    val rejected: Set<OutPoint> get() = rejectedUtxos
+
+    /**
+     * Mark inputs as rejected by our peer.
+     * We only accept rejections for inputs that we've actually tried to use in a funding attempt.
+     *
+     * @return the inputs that were newly marked as rejected.
+     */
+    internal fun markRejected(inputs: Set<OutPoint>): Set<OutPoint> {
+        val accepted = inputs.intersect(reservedUtxos) - rejectedUtxos
+        val ignored = inputs - reservedUtxos - rejectedUtxos
+        if (ignored.isNotEmpty()) {
+            logger.warning { "ignoring rejection of ${ignored.size} utxos that we didn't try to swap: ${ignored.joinToString()}" }
+        }
+        if (accepted.isNotEmpty()) {
+            logger.warning { "swap-in wallet: ${accepted.size} utxos have been rejected by our peer: ${accepted.joinToString()}" }
+        }
+        reservedUtxos = reservedUtxos - accepted
+        rejectedUtxos = rejectedUtxos + accepted
+        return accepted
+    }
+
     internal fun process(cmd: SwapInCommand): AddWalletInputsToChannel? = when (cmd) {
         is SwapInCommand.TrySwapIn -> {
-            val availableWallet = cmd.wallet.withoutReservedUtxos(reservedUtxos).withConfirmations(cmd.currentBlockHeight, cmd.swapInParams)
+            lastTrySwapIn = cmd
+            val availableWallet = cmd.wallet.withoutReservedUtxos(reservedUtxos + rejectedUtxos).withConfirmations(cmd.currentBlockHeight, cmd.swapInParams)
             logger.info { "swap-in wallet balance: deeplyConfirmed=${availableWallet.deeplyConfirmed.balance}, weaklyConfirmed=${availableWallet.weaklyConfirmed.balance}, unconfirmed=${availableWallet.unconfirmed.balance}" }
             val utxos = availableWallet.deeplyConfirmed.filter {
                 val sizeOk = Transaction.write(it.previousTx.stripInputWitnesses()).size < 65_000
@@ -56,6 +92,15 @@ class SwapInManager(private var reservedUtxos: Set<OutPoint>, private val logger
         is SwapInCommand.UnlockWalletInputs -> {
             logger.debug { "releasing ${cmd.inputs.size} utxos" }
             reservedUtxos = reservedUtxos - cmd.inputs
+            // The funding attempt in which our peer rejected some of our inputs has been aborted: we retry without them.
+            // Since we never use rejected inputs, this cannot happen again for the funding attempt that we retry.
+            lastTrySwapIn?.takeIf { cmd.inputs.any { rejectedUtxos.contains(it) } }?.let {
+                logger.info { "swap-in wallet: retrying without rejected utxos" }
+                process(it)
+            }
+        }
+        is SwapInCommand.MarkRejected -> {
+            markRejected(cmd.inputs)
             null
         }
     }

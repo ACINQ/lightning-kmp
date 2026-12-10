@@ -27,6 +27,8 @@ sealed interface SwapInEvents : NodeEvents {
     data class Accepted(val inputs: Set<OutPoint>, val amountBeforeFees: Satoshi, val fees: ChannelManagementFees) : SwapInEvents {
         val receivedAmount: Satoshi = amountBeforeFees - fees.total
     }
+    /** Our peer rejected those inputs: they will never be swapped, but can be refunded. */
+    data class Rejected(val inputs: Set<OutPoint>) : SwapInEvents
 }
 
 sealed interface ChannelEvents : NodeEvents {

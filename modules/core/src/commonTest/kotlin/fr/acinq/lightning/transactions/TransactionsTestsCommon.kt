@@ -17,6 +17,7 @@ import fr.acinq.lightning.channel.ChannelSpendSignature
 import fr.acinq.lightning.crypto.LocalCommitmentKeys
 import fr.acinq.lightning.crypto.NonceGenerator
 import fr.acinq.lightning.crypto.RemoteCommitmentKeys
+import fr.acinq.lightning.crypto.SwapInOnChainKeys
 import fr.acinq.lightning.io.AddLiquidityForIncomingPayment
 import fr.acinq.lightning.tests.TestConstants
 import fr.acinq.lightning.tests.utils.LightningTestSuite
@@ -28,6 +29,7 @@ import fr.acinq.lightning.transactions.Transactions.swapInputWeight
 import fr.acinq.lightning.transactions.Transactions.swapInputWeightLegacy
 import fr.acinq.lightning.transactions.Transactions.weight2fee
 import fr.acinq.lightning.utils.*
+import fr.acinq.lightning.wire.TxSignaturesTlv
 import fr.acinq.lightning.wire.UpdateAddHtlc
 import kotlin.random.Random
 import kotlin.test.*
@@ -471,6 +473,58 @@ class TransactionsTestsCommon : LightningTestSuite() {
             val signedTx = tx.updateWitness(0, swapInProtocol.witnessRefund(sig))
             signedTx.correctlySpends(swapInTx, ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
         }
+    }
+
+    @Test
+    fun `cooperatively spend rejected swap-in utxos`() {
+        val userWallet = TestConstants.Alice.keyManager.swapInOnChainWallet
+        val serverKey = TestConstants.Bob.keyManager.swapInOnChainWallet.localServerPrivateKey(TestConstants.Alice.nodeParams.nodeId)
+        assertEquals(userWallet.remoteServerPublicKey, serverKey.publicKey())
+        val swapInTx = Transaction(
+            version = 2,
+            txIn = listOf(TxIn(OutPoint(TxId(randomBytes32()), 2), 0)),
+            txOut = listOf(
+                TxOut(100_000.sat, userWallet.getSwapInProtocol(0).pubkeyScript),
+                TxOut(50_000.sat, userWallet.getSwapInProtocol(3).pubkeyScript),
+                TxOut(75_000.sat, userWallet.legacySwapInProtocol.pubkeyScript),
+            ),
+            lockTime = 0
+        )
+        val utxos = listOf(
+            SwapInOnChainKeys.SwapInUtxo(swapInTx.txOut[0], OutPoint(swapInTx, 0), 0),
+            SwapInOnChainKeys.SwapInUtxo(swapInTx.txOut[1], OutPoint(swapInTx, 1), 3),
+        )
+        val legacyUtxo = SwapInOnChainKeys.SwapInUtxo(swapInTx.txOut[2], OutPoint(swapInTx, 2), null)
+        val scriptPubKey = write(pay2wpkh(randomKey().publicKey())).byteVector()
+        val feerate = FeeratePerKw(2500.sat)
+        // Legacy utxos cannot be cooperatively spent.
+        assertNull(userWallet.createUnsignedCooperativeRefund(listOf(), scriptPubKey, feerate))
+        assertNull(userWallet.createUnsignedCooperativeRefund(utxos + legacyUtxo, scriptPubKey, feerate))
+        // We cannot create a transaction with a dust output.
+        assertNull(userWallet.createUnsignedCooperativeRefund(utxos, scriptPubKey, FeeratePerKw(1_000_000.sat)))
+        val (unsignedTx, fee) = userWallet.createUnsignedCooperativeRefund(utxos, scriptPubKey, feerate)!!
+        assertEquals(1, unsignedTx.txOut.size)
+        assertEquals(150_000.sat - fee, unsignedTx.txOut.first().amount)
+        assertTrue(unsignedTx.txIn.all { it.witness.isNull() })
+        val userNonces = utxos.map { Musig2.generateNonce(randomBytes32(), Either.Left(userWallet.userPrivateKey), listOf(userWallet.userPublicKey, userWallet.remoteServerPublicKey), null, null) }
+        // The server signs last, using fresh nonces.
+        val serverSigs = utxos.mapIndexed { i, utxo ->
+            val swapInProtocol = SwapInProtocol(userWallet.userPublicKey, serverKey.publicKey(), userWallet.getSwapInProtocol(utxo.addressIndex!!).userRefundKey, userWallet.refundDelay)
+            val serverNonce = Musig2.generateNonce(randomBytes32(), Either.Left(serverKey), listOf(userWallet.userPublicKey, serverKey.publicKey()), null, null)
+            val psig = swapInProtocol.signSwapInputServer(unsignedTx, i, swapInTx.txOut.take(2), serverKey, serverNonce.first, userNonces[i].second, serverNonce.second).right!!
+            TxSignaturesTlv.PartialSignature(psig, userNonces[i].second, serverNonce.second)
+        }
+        val signedTx = userWallet.signCooperativeRefund(unsignedTx, utxos, userNonces, serverSigs).right
+        assertNotNull(signedTx)
+        signedTx.correctlySpends(listOf(swapInTx), ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
+        // Our fee estimate is accurate.
+        assertEquals(fee, weight2fee(feerate, signedTx.weight()))
+        // Invalid server signatures are detected.
+        assertTrue(userWallet.signCooperativeRefund(unsignedTx, utxos, userNonces, serverSigs.reversed()).isLeft)
+        assertTrue(userWallet.signCooperativeRefund(unsignedTx, utxos, userNonces, listOf(serverSigs[0], serverSigs[1].copy(sig = randomBytes32()))).isLeft)
+        assertTrue(userWallet.signCooperativeRefund(unsignedTx, utxos, userNonces, listOf(serverSigs[0], serverSigs[1].copy(localNonce = userNonces[0].second))).isLeft)
+        assertTrue(userWallet.signCooperativeRefund(unsignedTx, utxos, userNonces, serverSigs.take(1)).isLeft)
+        assertTrue(userWallet.signCooperativeRefund(unsignedTx, utxos.reversed(), userNonces, serverSigs).isLeft)
     }
 
     @Test

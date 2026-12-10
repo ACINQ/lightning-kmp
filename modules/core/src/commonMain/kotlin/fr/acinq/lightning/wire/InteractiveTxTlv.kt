@@ -292,4 +292,28 @@ sealed class TxAckRbfTlv : Tlv {
     }
 }
 
-sealed class TxAbortTlv : Tlv
+sealed class TxAbortTlv : Tlv {
+    /**
+     * Swap-in inputs that our peer rejected: they must
+     * never be used again in a funding transaction, but our peer may cooperatively sign a transaction refunding them.
+     */
+    data class RejectedSwapInInputs(val outPoints: List<OutPoint>) : TxAbortTlv() {
+        override val tag: Long get() = RejectedSwapInInputs.tag
+
+        override fun write(out: Output) {
+            outPoints.forEach {
+                LightningCodecs.writeTxHash(it.hash, out)
+                LightningCodecs.writeU32(it.index.toInt(), out)
+            }
+        }
+
+        companion object : TlvValueReader<RejectedSwapInInputs> {
+            const val tag: Long = 1113
+            override fun read(input: Input): RejectedSwapInInputs {
+                val count = input.availableBytes / 36
+                val outPoints = (0 until count).map { OutPoint(LightningCodecs.txHash(input), LightningCodecs.u32(input).toLong()) }
+                return RejectedSwapInInputs(outPoints)
+            }
+        }
+    }
+}
