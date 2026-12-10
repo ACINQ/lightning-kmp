@@ -17,6 +17,7 @@ import fr.acinq.lightning.transactions.Scripts
 import fr.acinq.lightning.transactions.Transactions
 import fr.acinq.lightning.utils.msat
 import fr.acinq.lightning.utils.sat
+import fr.acinq.lightning.utils.toMilliSatoshi
 import fr.acinq.lightning.wire.*
 import kotlin.test.*
 
@@ -1195,6 +1196,29 @@ class InteractiveTxTestsCommon : LightningTestSuite() {
         assertIs<InteractiveTxSessionAction.InvalidTxSharedAmount>(failure)
         assertEquals(failure.expected, 100_000.sat)
         assertEquals(failure.amount, 100_001.sat)
+    }
+
+    @Test
+    fun `remote contribution overflows`() {
+        val f = createFixture(150_000.sat, listOf(80_000.sat, 120_000.sat), listOf(), 0.sat, listOf(), listOf(), FeeratePerKw(2500.sat), 330.sat, 0)
+        // Bob pretends to contribute 2^61 sat, which is 0 msat once converted with 64-bit overflow.
+        val fundingParamsA = f.fundingParamsA.copy(remoteContribution = 2_305_843_009_213_693_952L.sat)
+        assertEquals(0.msat, fundingParamsA.remoteContribution.toMilliSatoshi())
+        val walletA = createWallet(f.keyManagerA.swapInOnChainWallet, listOf(80_000.sat, 120_000.sat))
+        val contributionsA = FundingContributions.create(f.channelKeysA, f.keyManagerA.swapInOnChainWallet, fundingParamsA, null, walletA, listOf(), null, randomKey().publicKey()).right
+        assertNotNull(contributionsA)
+        // Bob doesn't add any input or output: the shared output that Alice adds doesn't match the funding amount.
+        var (alice, _) = sendMessage<InteractiveTxConstructionMessage>(InteractiveTxSession(f.nodeIdB, f.channelKeysA, f.keyManagerA.swapInOnChainWallet, fundingParamsA, 0, 0.msat, 0.msat, emptySet(), contributionsA))
+        while (true) {
+            val (alice1, action) = alice.receive(TxComplete(f.channelId))
+            alice = alice1
+            if (action !is InteractiveTxSessionAction.SendMessage) {
+                assertIs<InteractiveTxSessionAction.InvalidTxSharedAmount>(action)
+                assertEquals(fundingParamsA.fundingAmount, action.expected)
+                assertEquals(150_000.sat, action.amount)
+                break
+            }
+        }
     }
 
     @Test
