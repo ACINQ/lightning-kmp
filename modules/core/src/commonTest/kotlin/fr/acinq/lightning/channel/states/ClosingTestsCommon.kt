@@ -315,7 +315,7 @@ class ClosingTestsCommon : LightningTestSuite() {
         val (aliceFulfill, actionsFulfill) = aliceClosing.process(ChannelCommand.Htlc.Settlement.Fulfill(htlc.id, preimage, commit = true))
         assertIs<LNChannel<Closing>>(aliceFulfill)
         val htlcSuccessTx = actionsFulfill.hasPublishTx(ChannelAction.Blockchain.PublishTx.Type.HtlcSuccessTx)
-        Transaction.correctlySpends(htlcSuccessTx, localCommitPublished.commitTx, ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
+        htlcSuccessTx.correctlySpends(localCommitPublished.commitTx, ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
 
         val watchConfirmed = listOf(
             WatchConfirmedTriggered(alice0.channelId, WatchConfirmed.ClosingTxConfirmed, 42, 1, localCommitPublished.commitTx),
@@ -641,7 +641,7 @@ class ClosingTestsCommon : LightningTestSuite() {
         val (aliceFulfill, actionsFulfill) = aliceClosing.process(ChannelCommand.Htlc.Settlement.Fulfill(htlc.id, preimage, commit = true))
         assertIs<LNChannel<Closing>>(aliceFulfill)
         val claimHtlcSuccess = actionsFulfill.hasPublishTx(ChannelAction.Blockchain.PublishTx.Type.ClaimHtlcSuccessTx)
-        Transaction.correctlySpends(claimHtlcSuccess, remoteCommitPublished.commitTx, ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
+        claimHtlcSuccess.correctlySpends(remoteCommitPublished.commitTx, ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
 
         val watchConfirmed = listOf(
             WatchConfirmedTriggered(alice0.channelId, WatchConfirmed.ClosingTxConfirmed, 42, 1, remoteCommitPublished.commitTx),
@@ -667,7 +667,7 @@ class ClosingTestsCommon : LightningTestSuite() {
         }
 
         assertNotNull(remoteCommitPublished.localOutput)
-        Transaction.correctlySpends(closingTxs.mainTx, remoteCommitPublished.commitTx, ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
+        closingTxs.mainTx.correctlySpends(remoteCommitPublished.commitTx, ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
 
         val (bobClosing1, _) = bobClosing.process(ChannelCommand.WatchReceived(WatchConfirmedTriggered(bob0.channelId, WatchConfirmed.ClosingTxConfirmed, 42, 0, remoteCommitPublished.commitTx)))
         val (bobClosed, actions) = bobClosing1.process(ChannelCommand.WatchReceived(WatchConfirmedTriggered(bob0.channelId, WatchConfirmed.ClosingTxConfirmed, 43, 0, closingTxs.mainTx)))
@@ -911,7 +911,7 @@ class ClosingTestsCommon : LightningTestSuite() {
         val (aliceFulfill, actionsFulfill) = aliceClosing.process(ChannelCommand.Htlc.Settlement.Fulfill(htlc.id, preimage, commit = true))
         assertIs<LNChannel<Closing>>(aliceFulfill)
         val claimHtlcSuccess = actionsFulfill.hasPublishTx(ChannelAction.Blockchain.PublishTx.Type.ClaimHtlcSuccessTx)
-        Transaction.correctlySpends(claimHtlcSuccess, remoteCommitPublished.commitTx, ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
+        claimHtlcSuccess.correctlySpends(remoteCommitPublished.commitTx, ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
         actionsFulfill.doesNotHave<ChannelAction.Storage.StoreOutgoingPayment.ViaClose>()
 
         val watchConfirmed = listOf(
@@ -941,7 +941,7 @@ class ClosingTestsCommon : LightningTestSuite() {
         }
 
         assertNotNull(remoteCommitPublished.localOutput)
-        Transaction.correctlySpends(closingTxs.mainTx, remoteCommitPublished.commitTx, ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
+        closingTxs.mainTx.correctlySpends(remoteCommitPublished.commitTx, ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
 
         val (bobClosing1, _) = bobClosing.process(ChannelCommand.WatchReceived(WatchConfirmedTriggered(bob0.channelId, WatchConfirmed.ClosingTxConfirmed, 42, 0, remoteCommitPublished.commitTx)))
         val (bobClosed, actions) = bobClosing1.process(ChannelCommand.WatchReceived(WatchConfirmedTriggered(bob0.channelId, WatchConfirmed.ClosingTxConfirmed, 43, 0, closingTxs.mainTx)))
@@ -1311,7 +1311,7 @@ class ClosingTestsCommon : LightningTestSuite() {
         aliceActions3.hasWatchConfirmed(bobCommitTx.txid)
         // alice is able to claim its main output
         val mainTx = aliceActions3.hasPublishTx(ChannelAction.Blockchain.PublishTx.Type.ClaimRemoteDelayedOutputTx)
-        Transaction.correctlySpends(mainTx, listOf(bobCommitTx), ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
+        mainTx.correctlySpends(listOf(bobCommitTx), ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
 
         // simulate a wallet restart
         run {
@@ -1366,10 +1366,10 @@ class ClosingTestsCommon : LightningTestSuite() {
             assertTrue(revokedCommitPublished.htlcDelayedOutputs.isEmpty())
             val mainTx = aliceActions1.hasPublishTx(ChannelAction.Blockchain.PublishTx.Type.ClaimRemoteDelayedOutputTx)
             assertEquals(revokedCommitPublished.localOutput, mainTx.txIn.first().outPoint)
-            Transaction.correctlySpends(mainTx, bobRevokedTx, ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
+            mainTx.correctlySpends(bobRevokedTx, ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
             val penaltyTx = aliceActions1.hasPublishTx(ChannelAction.Blockchain.PublishTx.Type.MainPenaltyTx)
             assertEquals(revokedCommitPublished.remoteOutput, penaltyTx.txIn.first().outPoint)
-            Transaction.correctlySpends(penaltyTx, bobRevokedTx, ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
+            penaltyTx.correctlySpends(bobRevokedTx, ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
             assertTrue(aliceActions1.findPublishTxs(ChannelAction.Blockchain.PublishTx.Type.HtlcPenaltyTx).isEmpty())
             aliceActions1.hasWatchConfirmed(bobRevokedTx.txid)
             aliceActions1.hasWatchOutputsSpent(setOf(revokedCommitPublished.localOutput, revokedCommitPublished.remoteOutput))
@@ -1398,7 +1398,7 @@ class ClosingTestsCommon : LightningTestSuite() {
         assertTrue(revokedCommitPublished.htlcDelayedOutputs.isEmpty())
         val htlcPenaltyTxs = aliceActions2.findPublishTxs(ChannelAction.Blockchain.PublishTx.Type.HtlcPenaltyTx)
         assertEquals(2, htlcPenaltyTxs.size)
-        htlcPenaltyTxs.forEach { Transaction.correctlySpends(it, bobRevokedTx, ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS) }
+        htlcPenaltyTxs.forEach { it.correctlySpends(bobRevokedTx, ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS) }
 
         // simulate a wallet restart
         run {
@@ -1457,7 +1457,7 @@ class ClosingTestsCommon : LightningTestSuite() {
             assertEquals(2, aliceActions1.findPublishTxs().size)
             val mainTx = aliceActions1.hasPublishTx(ChannelAction.Blockchain.PublishTx.Type.ClaimRemoteDelayedOutputTx)
             val penaltyTx = aliceActions1.hasPublishTx(ChannelAction.Blockchain.PublishTx.Type.MainPenaltyTx)
-            listOf(mainTx, penaltyTx).forEach { tx -> Transaction.correctlySpends(tx, bobCommitTxs[0].commitTx, ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS) }
+            listOf(mainTx, penaltyTx).forEach { tx -> tx.correctlySpends(bobCommitTxs[0].commitTx, ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS) }
             aliceActions1.hasWatchConfirmed(bobCommitTxs[0].commitTx.txid)
             aliceActions1.hasWatchOutputsSpent(listOf(mainTx, penaltyTx).map { it.txIn.first().outPoint }.toSet())
             // alice fetches information about the revoked htlcs
@@ -1478,7 +1478,7 @@ class ClosingTestsCommon : LightningTestSuite() {
             assertEquals(2, aliceActions2.findPublishTxs().size)
             val mainTx = aliceActions2.hasPublishTx(ChannelAction.Blockchain.PublishTx.Type.ClaimRemoteDelayedOutputTx)
             val penaltyTx = aliceActions2.hasPublishTx(ChannelAction.Blockchain.PublishTx.Type.MainPenaltyTx)
-            listOf(mainTx, penaltyTx).forEach { tx -> Transaction.correctlySpends(tx, bobCommitTxs[1].commitTx, ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS) }
+            listOf(mainTx, penaltyTx).forEach { tx -> tx.correctlySpends(bobCommitTxs[1].commitTx, ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS) }
             aliceActions2.hasWatchConfirmed(bobCommitTxs[1].commitTx.txid)
             aliceActions2.hasWatchOutputsSpent(listOf(mainTx, penaltyTx).map { it.txIn.first().outPoint }.toSet())
             // alice fetches information about the revoked htlcs
@@ -1519,7 +1519,7 @@ class ClosingTestsCommon : LightningTestSuite() {
         assertEquals(htlcPenaltyTxs.map { it.txIn.first().outPoint }.toSet(), revokedCommitPublished.htlcOutputs)
         aliceActions4.hasWatchOutputsSpent(revokedCommitPublished.htlcOutputs)
         assertTrue(revokedCommitPublished.htlcDelayedOutputs.isEmpty())
-        htlcPenaltyTxs.forEach { Transaction.correctlySpends(it, bobCommitTxs[1].commitTx, ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS) }
+        htlcPenaltyTxs.forEach { it.correctlySpends(bobCommitTxs[1].commitTx, ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS) }
 
         // this revoked transaction is the one to confirm
         val watchConfirmed = listOf(
@@ -1652,7 +1652,7 @@ class ClosingTestsCommon : LightningTestSuite() {
             assertTrue(revokedCommitPublished.htlcDelayedOutputs.isEmpty())
             val htlcPenaltyTxs = aliceActions2.findPublishTxs(ChannelAction.Blockchain.PublishTx.Type.HtlcPenaltyTx)
             assertEquals(4, htlcPenaltyTxs.size)
-            htlcPenaltyTxs.forEach { Transaction.correctlySpends(it, bobRevokedTx, ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS) }
+            htlcPenaltyTxs.forEach { it.correctlySpends(bobRevokedTx, ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS) }
             aliceActions2.hasWatchOutputsSpent(htlcPenaltyTxs.map { it.txIn.first().outPoint }.toSet())
             htlcPenaltyTxs
         }
@@ -1673,7 +1673,7 @@ class ClosingTestsCommon : LightningTestSuite() {
         assertEquals(1, alice4.state.revokedCommitPublished[0].htlcDelayedOutputs.size)
         assertTrue(actions4.contains(ChannelAction.Storage.StoreState(alice4.state)))
         val htlcSuccessPenalty = actions4.hasPublishTx(ChannelAction.Blockchain.PublishTx.Type.ClaimHtlcDelayedOutputPenaltyTx)
-        Transaction.correctlySpends(htlcSuccessPenalty, bobHtlcSuccessTx.tx, ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
+        htlcSuccessPenalty.correctlySpends(bobHtlcSuccessTx.tx, ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
         actions4.hasWatchOutputSpent(htlcSuccessPenalty.txIn.first().outPoint)
 
         val (alice5, actions5) = alice4.process(ChannelCommand.WatchReceived(WatchSpentTriggered(alice0.channelId, WatchSpent.ClosingOutputSpent(bobHtlcTimeoutTx.amountIn), bobHtlcTimeoutTx.tx)))
@@ -1685,7 +1685,7 @@ class ClosingTestsCommon : LightningTestSuite() {
         assertEquals(2, alice6.state.revokedCommitPublished[0].htlcDelayedOutputs.size)
         assertTrue(actions6.contains(ChannelAction.Storage.StoreState(alice6.state)))
         val htlcTimeoutPenalty = actions6.hasPublishTx(ChannelAction.Blockchain.PublishTx.Type.ClaimHtlcDelayedOutputPenaltyTx)
-        Transaction.correctlySpends(htlcTimeoutPenalty, bobHtlcTimeoutTx.tx, ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
+        htlcTimeoutPenalty.correctlySpends(bobHtlcTimeoutTx.tx, ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
         actions6.hasWatchOutputSpent(htlcTimeoutPenalty.txIn.first().outPoint)
 
         val remainingHtlcPenaltyTxs = htlcPenaltyTxs.filterNot { bobOutpoints.contains(it.txIn.first().outPoint) }
@@ -1778,7 +1778,7 @@ class ClosingTestsCommon : LightningTestSuite() {
         assertEquals(setOf(1, 2, 3, 4).map { OutPoint(bobHtlcTx.txid, it.toLong()) }.toSet(), alice4.state.revokedCommitPublished[0].htlcDelayedOutputs)
         val htlcDelayedPenaltyTxs = actions4.findPublishTxs(ChannelAction.Blockchain.PublishTx.Type.ClaimHtlcDelayedOutputPenaltyTx)
         assertEquals(alice4.state.revokedCommitPublished[0].htlcDelayedOutputs, htlcDelayedPenaltyTxs.map { it.txIn.first().outPoint }.toSet())
-        htlcDelayedPenaltyTxs.forEach { Transaction.correctlySpends(it, bobHtlcTx, ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS) }
+        htlcDelayedPenaltyTxs.forEach { it.correctlySpends(bobHtlcTx, ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS) }
         actions4.hasWatchOutputsSpent(alice4.state.revokedCommitPublished[0].htlcDelayedOutputs)
     }
 

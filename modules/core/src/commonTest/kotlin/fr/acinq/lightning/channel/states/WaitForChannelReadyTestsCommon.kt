@@ -91,7 +91,7 @@ class WaitForChannelReadyTestsCommon : LightningTestSuite() {
             assertNotNull(alice1.state.remoteCommitPublished)
             assertNotNull(alice1.state.remoteCommitPublished.localOutput)
             val mainTx = actions1.hasPublishTx(ChannelAction.Blockchain.PublishTx.Type.ClaimRemoteDelayedOutputTx)
-            Transaction.correctlySpends(mainTx, listOf(bobCommitTx), ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
+            mainTx.correctlySpends(listOf(bobCommitTx), ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
             actions1.hasWatchConfirmed(bobCommitTx.txid)
             actions1.hasWatchOutputSpent(mainTx.txIn.first().outPoint)
         }
@@ -103,7 +103,7 @@ class WaitForChannelReadyTestsCommon : LightningTestSuite() {
             assertNotNull(bob1.state.remoteCommitPublished)
             assertNotNull(bob1.state.remoteCommitPublished.localOutput)
             val mainTx = actions1.hasPublishTx(ChannelAction.Blockchain.PublishTx.Type.ClaimRemoteDelayedOutputTx)
-            Transaction.correctlySpends(mainTx, listOf(aliceCommitTx), ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
+            mainTx.correctlySpends(listOf(aliceCommitTx), ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
             actions1.hasWatchConfirmed(aliceCommitTx.txid)
             actions1.hasWatchOutputSpent(mainTx.txIn.first().outPoint)
         }

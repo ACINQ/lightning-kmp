@@ -218,7 +218,7 @@ object Transactions {
         fun validate(extraUtxos: Map<OutPoint, TxOut>): Boolean {
             val inputsMap = extraUtxos + (input.outPoint to input.txOut)
             val allInputsProvided = tx.txIn.all { inputsMap.contains(it.outPoint) }
-            val witnessesOk = runTrying { Transaction.correctlySpends(tx, inputsMap, ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS) }.isSuccess
+            val witnessesOk = runTrying { tx.correctlySpends(inputsMap, ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS) }.isSuccess
             return allInputsProvided && witnessesOk
         }
     }

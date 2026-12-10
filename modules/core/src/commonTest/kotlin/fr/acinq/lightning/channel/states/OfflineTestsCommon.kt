@@ -374,7 +374,7 @@ class OfflineTestsCommon : LightningTestSuite() {
         assertNotNull(alice4.state.futureRemoteCommitPublished.localOutput)
         assertTrue(alice4.state.futureRemoteCommitPublished.htlcOutputs.isEmpty())
         val mainTx = actionsAlice4.hasPublishTx(ChannelAction.Blockchain.PublishTx.Type.ClaimRemoteDelayedOutputTx)
-        Transaction.correctlySpends(mainTx, bobCommitTx, ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
+        mainTx.correctlySpends(bobCommitTx, ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
     }
 
     @Test
@@ -417,7 +417,7 @@ class OfflineTestsCommon : LightningTestSuite() {
         assertEquals(remoteCommitPublished.htlcOutputs.size, 1)
         val mainTx = actionsAlice5.hasPublishTx(ChannelAction.Blockchain.PublishTx.Type.ClaimRemoteDelayedOutputTx)
         val htlcTx = actionsAlice5.hasPublishTx(ChannelAction.Blockchain.PublishTx.Type.ClaimHtlcTimeoutTx)
-        listOf(mainTx, htlcTx).forEach { Transaction.correctlySpends(it, listOf(bobCommitTx), ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS) }
+        listOf(mainTx, htlcTx).forEach { it.correctlySpends(listOf(bobCommitTx), ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS) }
         actionsAlice5.hasWatchOutputsSpent(listOf(mainTx, htlcTx).flatMap { tx -> tx.txIn.map { it.outPoint } }.toSet())
         actionsAlice5.has<ChannelAction.Storage.StoreState>()
     }
@@ -461,7 +461,7 @@ class OfflineTestsCommon : LightningTestSuite() {
         assertNotNull(revokedCommitPublished)
         val mainTx = actionsAlice5.hasPublishTx(ChannelAction.Blockchain.PublishTx.Type.ClaimRemoteDelayedOutputTx)
         val penaltyTx = actionsAlice5.hasPublishTx(ChannelAction.Blockchain.PublishTx.Type.MainPenaltyTx)
-        listOf(mainTx, penaltyTx).forEach { Transaction.correctlySpends(it, listOf(bobRevokedCommitTx), ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS) }
+        listOf(mainTx, penaltyTx).forEach { it.correctlySpends(listOf(bobRevokedCommitTx), ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS) }
         actionsAlice5.hasWatchOutputsSpent(listOf(mainTx, penaltyTx).flatMap { tx -> tx.txIn.map { it.outPoint } }.toSet())
         assertEquals(actionsAlice5.find<ChannelAction.Storage.GetHtlcInfos>().revokedCommitTxId, bobRevokedCommitTx.txid)
         actionsAlice5.has<ChannelAction.Storage.StoreState>()
@@ -770,7 +770,7 @@ class OfflineTestsCommon : LightningTestSuite() {
         assertNotNull(lcp.localOutput)
         assertEquals(1, lcp.htlcOutputs.size)
         val htlcSuccessTx = actions4.hasPublishTx(ChannelAction.Blockchain.PublishTx.Type.HtlcSuccessTx)
-        Transaction.correctlySpends(htlcSuccessTx, lcp.commitTx, ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
+        htlcSuccessTx.correctlySpends(lcp.commitTx, ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
         actions4.hasWatchConfirmed(lcp.commitTx.txid)
         actions4.hasWatchOutputsSpent(lcp.htlcOutputs)
     }

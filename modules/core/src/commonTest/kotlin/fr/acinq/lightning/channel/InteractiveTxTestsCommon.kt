@@ -108,7 +108,7 @@ class InteractiveTxTestsCommon : LightningTestSuite() {
         assertEquals(signedTx.lockTime, 42)
         assertEquals(signedTx.txIn.size, 9)
         assertEquals(signedTx.txOut.size, 3)
-        Transaction.correctlySpends(signedTx, (sharedTxA.sharedTx.localInputs + sharedTxB.sharedTx.localInputs).map { it.previousTx }, ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
+        signedTx.correctlySpends((sharedTxA.sharedTx.localInputs + sharedTxB.sharedTx.localInputs).map { it.previousTx }, ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
         val feerate = Transactions.fee2rate(signedTxA.tx.fees, signedTx.weight())
         assertTrue(targetFeerate <= feerate && feerate <= targetFeerate * 1.25, "unexpected feerate (target=$targetFeerate actual=$feerate)")
     }
@@ -323,7 +323,7 @@ class InteractiveTxTestsCommon : LightningTestSuite() {
         assertEquals(signedTx.lockTime, 0)
         assertEquals(signedTx.txIn.size, 4)
         assertEquals(signedTx.txOut.size, 3)
-        Transaction.correctlySpends(signedTx, (sharedTxA.sharedTx.localInputs + sharedTxB.sharedTx.localInputs).map { it.previousTx }, ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
+        signedTx.correctlySpends((sharedTxA.sharedTx.localInputs + sharedTxB.sharedTx.localInputs).map { it.previousTx }, ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
         val feerate = Transactions.fee2rate(signedTxB.tx.fees, signedTx.weight())
         assertTrue(targetFeerate <= feerate && feerate <= targetFeerate * 1.25, "unexpected feerate (target=$targetFeerate actual=$feerate)")
     }
@@ -383,7 +383,7 @@ class InteractiveTxTestsCommon : LightningTestSuite() {
         // The resulting transaction is valid and has the right feerate.
         val signedTxB = sharedTxB.sharedTx.sign(bob5, f.keyManagerB, f.fundingParamsB, f.nodeIdA).right?.addRemoteSigs(f.channelKeysB, f.fundingParamsB, signedTxA.localSigs)
         assertNotNull(signedTxB)
-        Transaction.correctlySpends(signedTxB.signedTx, (sharedTxA.sharedTx.localInputs + sharedTxB.sharedTx.localInputs).map { it.previousTx }, ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
+        signedTxB.signedTx.correctlySpends((sharedTxA.sharedTx.localInputs + sharedTxB.sharedTx.localInputs).map { it.previousTx }, ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
         val feerate = Transactions.fee2rate(signedTxB.tx.fees, signedTxB.signedTx.weight())
         assertTrue(targetFeerate <= feerate && feerate <= targetFeerate * 1.25, "unexpected feerate (target=$targetFeerate actual=$feerate)")
     }
@@ -455,7 +455,7 @@ class InteractiveTxTestsCommon : LightningTestSuite() {
         assertEquals(signedTx.lockTime, 0)
         assertEquals(signedTx.txIn.size, 3)
         assertEquals(signedTx.txOut.size, 2)
-        Transaction.correctlySpends(signedTx, sharedTxA.sharedTx.localInputs.map { it.previousTx }, ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
+        signedTx.correctlySpends(sharedTxA.sharedTx.localInputs.map { it.previousTx }, ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
         val feerate = Transactions.fee2rate(signedTxA.tx.fees, signedTx.weight())
         assertTrue(targetFeerate <= feerate && feerate <= targetFeerate * 1.25, "unexpected feerate (target=$targetFeerate actual=$feerate)")
     }
@@ -497,7 +497,7 @@ class InteractiveTxTestsCommon : LightningTestSuite() {
         val signedTxA = sharedTxA.sharedTx.sign(alice4, f.keyManagerA, f.fundingParamsA, f.nodeIdB).right!!
         val signedTxB = sharedTxB.sharedTx.sign(bob3, f.keyManagerB, f.fundingParamsB, f.nodeIdA).right?.addRemoteSigs(f.channelKeysB, f.fundingParamsB, signedTxA.localSigs)
         assertNotNull(signedTxB)
-        Transaction.correctlySpends(signedTxB.signedTx, sharedTxB.sharedTx.localInputs.map { it.previousTx }, ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
+        signedTxB.signedTx.correctlySpends(sharedTxB.sharedTx.localInputs.map { it.previousTx }, ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
         // The feerate is lower than expected since Alice didn't contribute.
         val feerate = Transactions.fee2rate(signedTxA.tx.fees, signedTxB.signedTx.weight())
         assertTrue(targetFeerate * 0.5 <= feerate && feerate <= targetFeerate, "unexpected feerate (target=$targetFeerate actual=$feerate)")
@@ -575,7 +575,7 @@ class InteractiveTxTestsCommon : LightningTestSuite() {
         assertEquals(signedTx.lockTime, 0)
         assertEquals(signedTx.txIn.size, 3)
         assertEquals(signedTx.txOut.size, 3)
-        Transaction.correctlySpends(signedTx, previousOutputs(f.fundingParamsA, sharedTxA.sharedTx), ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
+        signedTx.correctlySpends(previousOutputs(f.fundingParamsA, sharedTxA.sharedTx), ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
         val feerate = Transactions.fee2rate(signedTxA.tx.fees, signedTx.weight())
         assertTrue(targetFeerate <= feerate && feerate <= targetFeerate * 1.25, "unexpected feerate (target=$targetFeerate actual=$feerate)")
     }
@@ -650,7 +650,7 @@ class InteractiveTxTestsCommon : LightningTestSuite() {
         assertEquals(signedTx.txOut.size, 3)
         assertTrue(signedTx.txOut.containsAll(spliceOutputsA))
         assertTrue(signedTx.txOut.containsAll(spliceOutputsB))
-        Transaction.correctlySpends(signedTx, previousOutputs(f.fundingParamsA, sharedTxA.sharedTx), ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
+        signedTx.correctlySpends(previousOutputs(f.fundingParamsA, sharedTxA.sharedTx), ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
     }
 
     @Test
@@ -726,7 +726,7 @@ class InteractiveTxTestsCommon : LightningTestSuite() {
         assertEquals(signedTx.txOut.size, 6)
         assertTrue(signedTx.txOut.containsAll(spliceOutputsA))
         assertTrue(signedTx.txOut.containsAll(spliceOutputsB))
-        Transaction.correctlySpends(signedTx, previousOutputs(f.fundingParamsA, sharedTxA.sharedTx), ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
+        signedTx.correctlySpends(previousOutputs(f.fundingParamsA, sharedTxA.sharedTx), ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
     }
 
     @Test
@@ -805,7 +805,7 @@ class InteractiveTxTestsCommon : LightningTestSuite() {
         assertEquals(signedTx.txOut.size, 5)
         assertTrue(signedTx.txOut.containsAll(spliceOutputsA))
         assertTrue(signedTx.txOut.containsAll(spliceOutputsB))
-        Transaction.correctlySpends(signedTx, previousOutputs(f.fundingParamsA, sharedTxA.sharedTx), ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
+        signedTx.correctlySpends(previousOutputs(f.fundingParamsA, sharedTxA.sharedTx), ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
         val feerate = Transactions.fee2rate(signedTxA.tx.fees, signedTx.weight())
         assertTrue(targetFeerate <= feerate && feerate <= targetFeerate * 1.25, "unexpected feerate (target=$targetFeerate actual=$feerate)")
     }
@@ -843,7 +843,7 @@ class InteractiveTxTestsCommon : LightningTestSuite() {
         val signedTxA = sharedTxA.sharedTx.sign(alice4, f.keyManagerA, f.fundingParamsA, f.nodeIdB).right!!
         val signedTxB = sharedTxB.sharedTx.sign(bob3, f.keyManagerB, f.fundingParamsB, f.nodeIdA).right?.addRemoteSigs(f.channelKeysB, f.fundingParamsB, signedTxA.localSigs)
         assertNotNull(signedTxB)
-        Transaction.correctlySpends(signedTxB.signedTx, previousOutputs(f.fundingParamsA, sharedTxB.sharedTx), ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
+        signedTxB.signedTx.correctlySpends(previousOutputs(f.fundingParamsA, sharedTxB.sharedTx), ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
         // The feerate is lower than expected since Alice didn't contribute.
         val feerate = Transactions.fee2rate(signedTxA.tx.fees, signedTxB.signedTx.weight())
         assertTrue(targetFeerate * 0.25 <= feerate && feerate <= targetFeerate, "unexpected feerate (target=$targetFeerate actual=$feerate)")
