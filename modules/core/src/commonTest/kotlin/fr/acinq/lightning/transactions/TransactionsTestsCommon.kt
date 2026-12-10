@@ -516,7 +516,7 @@ class TransactionsTestsCommon : LightningTestSuite() {
         }
         val signedTx = userWallet.signCooperativeRefund(unsignedTx, utxos, userNonces, serverSigs).right
         assertNotNull(signedTx)
-        Transaction.correctlySpends(signedTx, listOf(swapInTx), ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
+        signedTx.correctlySpends(listOf(swapInTx), ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
         // Our fee estimate is accurate.
         assertEquals(fee, weight2fee(feerate, signedTx.weight()))
         // Invalid server signatures are detected.

@@ -379,7 +379,7 @@ data class SwapInOnChainKeys(
                 tx.updateWitness(i, witness)
             }
             // We verify that the aggregated signatures are valid, which ensures that our peer's partial signatures are valid.
-            Transaction.correctlySpends(signedTx, utxos.associate { it.outPoint to it.txOut }, ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
+            signedTx.correctlySpends(utxos.associate { it.outPoint to it.txOut }, ScriptFlags.STANDARD_SCRIPT_VERIFY_FLAGS)
             Either.Right(signedTx)
         } catch (e: Throwable) {
             Either.Left(e)
