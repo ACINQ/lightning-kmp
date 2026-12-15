@@ -238,12 +238,18 @@ sealed class OfferPaymentMetadata {
             }
         }
 
-        /** Truncate a string to at most the provided [len], including an additional "…" character. */
-        private fun truncateNote(str: String, len: Int): String = when {
+        /** Truncate a string to at most the provided [len] (in UTF-8), adding a "…" character when it is truncated. */
+        private fun truncateNote(str: String, len: Int): String {
+            if (str.encodeToByteArray().size <= len) return str
+            // Each character uses at least one byte in UTF-8, so we only need to look at the first characters: this matters
+            // because the payer note is provided by the payer and can be very large.
+            var truncated = str.take(len)
+            // We don't know how many bytes the last characters use in UTF-8, so we simply remove characters until it fits.
             // The ellipsis "…" character uses 3-bytes when encoded as UTF-8.
-            str.encodeToByteArray().size <= len - 3 -> "$str…"
-            // We don't know how many bytes the last characters use in UTF-8, so we simply recursively remove characters.
-            else -> truncateNote(str.dropLast(1), len)
+            while (truncated.encodeToByteArray().size > len - 3) {
+                truncated = truncated.dropLast(1)
+            }
+            return "$truncated…"
         }
 
         /** Truncates the offer description and payer note, where the combined size (in UTF-8) is guaranteed to be <= 64 bytes. */
