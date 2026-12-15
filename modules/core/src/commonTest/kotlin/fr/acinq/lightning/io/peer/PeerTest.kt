@@ -25,6 +25,7 @@ import fr.acinq.lightning.db.LightningOutgoingPayment
 import fr.acinq.lightning.io.*
 import fr.acinq.lightning.logging.MDCLogger
 import fr.acinq.lightning.payment.Bolt11Invoice
+import fr.acinq.lightning.payment.Bolt12InvoiceRequestFailure
 import fr.acinq.lightning.payment.LiquidityPolicy
 import fr.acinq.lightning.payment.OutgoingPaymentPacket
 import fr.acinq.lightning.router.Announcements
@@ -219,6 +220,21 @@ class PeerTest : LightningTestSuite() {
 
         val failure = assertIs<OfferNotPaid>(result)
         assertEquals(trampolineFeesOverride, failure.request.trampolineFeesOverride)
+    }
+
+    @Test
+    fun `pay offer for another chain`() = runSuspendTest {
+        val peer = buildPeer(this, TestConstants.Bob.nodeParams, TestConstants.Bob.walletParams)
+        // Offers without an explicit chain are for mainnet, while we're on regtest.
+        val mainnetOffer = TestConstants.Alice.nodeParams.copy(chain = Chain.Mainnet).randomOffer(TestConstants.Alice.nodeParams.nodeId, 100_000.msat, "mainnet offer").offer
+        assertEquals(listOf(Chain.Mainnet.chainHash), mainnetOffer.chains)
+        val result = peer.payOffer(100_000.msat, mainnetOffer, randomKey(), null, 1.seconds)
+        val failure = assertIs<OfferNotPaid>(result)
+        assertEquals(Bolt12InvoiceRequestFailure.InvalidChain(mainnetOffer, Chain.Regtest.chainHash), failure.reason)
+        // The event loop is still running: we can pay offers on our chain.
+        val offer = TestConstants.Alice.nodeParams.randomOffer(TestConstants.Alice.nodeParams.nodeId, 100_000.msat, "test offer").offer
+        val result2 = peer.payOffer(100_000.msat, offer, randomKey(), null, 1.seconds)
+        assertIs<Bolt12InvoiceRequestFailure.NoResponse>(assertIs<OfferNotPaid>(result2).reason)
     }
 
     @Test
