@@ -1892,12 +1892,19 @@ class Peer(
                     }
                 }
             }
-            is PayOffer -> {
-                val (pathId, invoiceRequests) = offerManager.requestInvoice(cmd)
-                invoiceRequests.forEach { input.send(SendOnionMessage(it)) }
-                this.launch {
-                    delay(cmd.fetchInvoiceTimeout)
-                    input.send(CheckInvoiceRequestTimeout(pathId, cmd))
+            is PayOffer -> when {
+                // We can only request an invoice for offers that can be paid on our chain.
+                !cmd.offer.chains.contains(nodeParams.chainHash) -> {
+                    logger.warning { "paymentId:${cmd.paymentId} cannot pay offer for chains=${cmd.offer.chains.joinToString()}" }
+                    _eventsFlow.emit(OfferNotPaid(cmd, Bolt12InvoiceRequestFailure.InvalidChain(cmd.offer, nodeParams.chainHash)))
+                }
+                else -> {
+                    val (pathId, invoiceRequests) = offerManager.requestInvoice(cmd)
+                    invoiceRequests.forEach { input.send(SendOnionMessage(it)) }
+                    this.launch {
+                        delay(cmd.fetchInvoiceTimeout)
+                        input.send(CheckInvoiceRequestTimeout(pathId, cmd))
+                    }
                 }
             }
             is CheckInvoiceRequestTimeout -> offerManager.checkInvoiceRequestTimeout(cmd.pathId, cmd.payOffer)
