@@ -171,6 +171,16 @@ class OfferPaymentMetadataTestsCommon {
         val trickyLongString = "Â🏀cdefghijklmnopqrstuvwxyz1234567890abcdefghijklmnopqrstuvwxyz中" // str.length = 63
         val (payerNote7, _) = OfferPaymentMetadata.truncateNotes(trickyLongString, null)
         assertTrue(payerNote7!!.encodeToByteArray().size <= 64)
+        // Very large payer note, as can be sent by any payer in an invoice_request.
+        val hugeString = "🏀".repeat(30_000)
+        listOf(
+            OfferPaymentMetadata.truncateNotes(hugeString, null),
+            OfferPaymentMetadata.truncateNotes(hugeString, "tea"),
+            OfferPaymentMetadata.truncateNotes(hugeString, longString),
+        ).forEach { (payerNote, desc) ->
+            assertTrue(payerNote!!.startsWith("🏀"))
+            assertTrue(payerNote.encodeToByteArray().size + (desc?.encodeToByteArray()?.size ?: 0) <= 64)
+        }
     }
 
     @Test
