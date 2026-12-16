@@ -218,6 +218,8 @@ class Peer(
     companion object {
         private const val prefix: Byte = 0x00
         private val prologue = "lightning".encodeToByteArray()
+        /** Total bitcoin supply (21 million btc). */
+        private val MAX_FEE_CREDIT = MilliSatoshi(21_000_000L * 100_000_000L * 1_000L)
 
         fun updatePeerStorage(nodeParams: NodeParams, channelStates: Map<ByteVector32, ChannelState>, peerConnection: PeerConnection?, remoteFeatures: Features?, logger: MDCLogger?) {
             if (nodeParams.usePeerStorage && remoteFeatures?.hasFeature(Feature.ProvideStorage) == true) {
@@ -1367,7 +1369,13 @@ class Peer(
                     }
                     is CurrentFeeCredit -> {
                         if (nodeParams.features.hasFeature(Feature.FundingFeeCredit)) {
-                            feeCreditFlow.value = msg.amount
+                            // Our fee credit cannot be negative or exceed the total bitcoin supply: this also ensures that
+                            // computations involving our fee credit cannot overflow.
+                            if (msg.amount < 0.msat || msg.amount > MAX_FEE_CREDIT) {
+                                logger.warning { "ignoring invalid fee credit amount=${msg.amount}" }
+                            } else {
+                                feeCreditFlow.value = msg.amount
+                            }
                         }
                     }
                     is Ping -> {
