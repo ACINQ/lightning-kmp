@@ -50,11 +50,11 @@ object OfferTypes {
 
     fun readPath(input: Input): ContactInfo.BlindedPath {
         val introductionNodeId = LightningCodecs.encodedNodeId(input)
-        val pathKey = PublicKey(LightningCodecs.bytes(input, 33))
+        val pathKey = LightningCodecs.validPublicKey(input)
         val blindedNodes = ArrayList<RouteBlinding.BlindedHop>()
         val numBlindedNodes = LightningCodecs.byte(input)
         for (i in 1..numBlindedNodes) {
-            val blindedKey = PublicKey(LightningCodecs.bytes(input, 33))
+            val blindedKey = LightningCodecs.validPublicKey(input)
             val payload = ByteVector(LightningCodecs.bytes(input, LightningCodecs.u16(input)))
             blindedNodes.add(RouteBlinding.BlindedHop(blindedKey, payload))
         }

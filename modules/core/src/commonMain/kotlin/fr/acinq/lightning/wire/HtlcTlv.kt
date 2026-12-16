@@ -16,7 +16,7 @@ sealed class UpdateAddHtlcTlv : Tlv {
 
         companion object : TlvValueReader<PathKey> {
             const val tag: Long = 0
-            override fun read(input: Input): PathKey = PathKey(PublicKey(LightningCodecs.bytes(input, 33)))
+            override fun read(input: Input): PathKey = PathKey(LightningCodecs.validPublicKey(input))
         }
     }
 
@@ -50,7 +50,7 @@ sealed class WillAddHtlcTlv : Tlv {
 
         companion object : TlvValueReader<PathKey> {
             const val tag: Long = 0
-            override fun read(input: Input): PathKey = PathKey(PublicKey(LightningCodecs.bytes(input, 33)))
+            override fun read(input: Input): PathKey = PathKey(LightningCodecs.validPublicKey(input))
         }
     }
 }

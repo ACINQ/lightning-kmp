@@ -30,10 +30,10 @@ sealed class OnionMessagePayloadTlv : Tlv {
             const val tag: Long = 2
             override fun read(input: Input): ReplyPath {
                 val firstNodeId = LightningCodecs.encodedNodeId(input)
-                val pathKey = PublicKey(LightningCodecs.bytes(input, 33))
+                val pathKey = LightningCodecs.validPublicKey(input)
                 val numHops = LightningCodecs.byte(input)
                 val path = (0 until numHops).map {
-                    val blindedPublicKey = PublicKey(LightningCodecs.bytes(input, 33))
+                    val blindedPublicKey = LightningCodecs.validPublicKey(input)
                     val encryptedPayload = ByteVector(LightningCodecs.bytes(input, LightningCodecs.u16(input)))
                     RouteBlinding.BlindedHop(blindedPublicKey, encryptedPayload)
                 }

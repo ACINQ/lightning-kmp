@@ -3,6 +3,7 @@ package fr.acinq.lightning.payment
 import fr.acinq.bitcoin.Block
 import fr.acinq.bitcoin.ByteVector
 import fr.acinq.bitcoin.PrivateKey
+import fr.acinq.bitcoin.PublicKey
 import fr.acinq.bitcoin.utils.Either
 import fr.acinq.lightning.*
 import fr.acinq.lightning.Lightning.randomBytes32
@@ -14,6 +15,7 @@ import fr.acinq.lightning.io.OfferInvoiceReceived
 import fr.acinq.lightning.io.OfferNotPaid
 import fr.acinq.lightning.io.PayOffer
 import fr.acinq.lightning.logging.MDCLogger
+import fr.acinq.lightning.message.OnionMessages
 import fr.acinq.lightning.tests.TestConstants
 import fr.acinq.lightning.tests.utils.LightningTestSuite
 import fr.acinq.lightning.tests.utils.runSuspendTest
@@ -22,6 +24,8 @@ import fr.acinq.lightning.utils.UUID
 import fr.acinq.lightning.utils.msat
 import fr.acinq.lightning.wire.MessageOnion
 import fr.acinq.lightning.wire.OfferTypes
+import fr.acinq.lightning.wire.OnionMessagePayloadTlv
+import fr.acinq.lightning.wire.TlvStream
 import fr.acinq.lightning.wire.OnionMessage
 import fr.acinq.lightning.wire.RouteBlindingEncryptedData
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -204,6 +208,28 @@ class OfferManagerTestsCommon : LightningTestSuite() {
             val payOffer = PayOffer(UUID.randomUUID(), randomKey(), null, 5500.msat, offer, 20.seconds)
             val (_, invoiceRequests) = bobOfferManager.requestInvoice(payOffer)
             val (messageForAlice, _) = trampolineRelay(invoiceRequests.first(), aliceTrampolineKey)
+            assertNull(aliceOfferManager.receiveMessage(messageForAlice, listOf(), 0))
+        }
+    }
+
+    @Test
+    fun `receive invoice request with invalid reply path`() = runSuspendTest {
+        val aliceOfferManager = OfferManager(TestConstants.Alice.nodeParams, aliceWalletParams, MutableSharedFlow(replay = 10), logger)
+        val offer = TestConstants.Alice.nodeParams.randomOffer(aliceTrampolineKey.publicKey(), null, null).offer
+        val request = OfferTypes.InvoiceRequest(offer, 5500.msat, 1, Features.empty, randomKey(), null, Block.RegtestGenesisBlock.hash)
+        val validReplyPath = OnionMessages.buildRoute(randomKey(), listOf(), OnionMessages.Destination.Recipient(EncodedNodeId(randomKey().publicKey()), null))
+        val invalidKey = PublicKey(ByteVector("02" + "00".repeat(32)))
+        assertFalse(invalidKey.isValid())
+        val invalidReplyPaths = listOf(
+            validReplyPath.copy(blindedHops = validReplyPath.blindedHops.map { it.copy(blindedPublicKey = invalidKey) }),
+            validReplyPath.copy(firstPathKey = invalidKey),
+        )
+        invalidReplyPaths.forEach { replyPath ->
+            // We must not throw when trying to send a response to an invalid reply path.
+            val content = TlvStream(OnionMessagePayloadTlv.ReplyPath(replyPath), OnionMessagePayloadTlv.InvoiceRequest(request.records))
+            val destination = OnionMessages.Destination(offer.contactInfos.first())
+            val message = OnionMessages.buildMessage(randomKey(), randomKey(), listOf(), destination, content).right!!
+            val (messageForAlice, _) = trampolineRelay(message, aliceTrampolineKey)
             assertNull(aliceOfferManager.receiveMessage(messageForAlice, listOf(), 0))
         }
     }

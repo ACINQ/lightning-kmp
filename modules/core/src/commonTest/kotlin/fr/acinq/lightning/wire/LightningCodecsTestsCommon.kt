@@ -771,6 +771,22 @@ class LightningCodecsTestsCommon : LightningTestSuite() {
     }
 
     @Test
+    fun `reject invalid path keys`() {
+        val invalidKey = PublicKey(ByteVector("02" + "00".repeat(32)))
+        assertFalse(invalidKey.isValid())
+        val onion = OnionRoutingPacket(0, randomKey().publicKey().value, randomBytes(1300).byteVector(), randomBytes32())
+        val messages = listOf(
+            OnionMessage(invalidKey, onion),
+            UpdateAddHtlc(randomBytes32(), 0, 1000.msat, randomBytes32(), CltvExpiry(500), onion, invalidKey, null),
+            WillAddHtlc(Block.RegtestGenesisBlock.hash, randomBytes32(), 1000.msat, randomBytes32(), CltvExpiry(500), onion, invalidKey),
+        )
+        messages.forEach { msg ->
+            val encoded = LightningMessage.encode(msg)
+            assertFails { LightningMessage.decode(encoded) }
+        }
+    }
+
+    @Test
     fun `encode - decode closing messages`() {
         val channelId = ByteVector32("58a00a6f14e69a2e97b18cf76f755c8551fea9947cf7b6ece9d641013eba5f86")
         val sig1 = ByteVector64("01010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101")
