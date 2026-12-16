@@ -35,8 +35,8 @@ sealed class TxAddInputTlv : Tlv {
         companion object : TlvValueReader<SwapInParamsLegacy> {
             const val tag: Long = 1107
             override fun read(input: Input): SwapInParamsLegacy = SwapInParamsLegacy(
-                PublicKey(LightningCodecs.bytes(input, 33)),
-                PublicKey(LightningCodecs.bytes(input, 33)),
+                LightningCodecs.validPublicKey(input),
+                LightningCodecs.validPublicKey(input),
                 LightningCodecs.u32(input).toInt()
             )
         }
@@ -55,9 +55,9 @@ sealed class TxAddInputTlv : Tlv {
         companion object : TlvValueReader<SwapInParams> {
             const val tag: Long = 1109
             override fun read(input: Input): SwapInParams = SwapInParams(
-                PublicKey(LightningCodecs.bytes(input, 33)),
-                PublicKey(LightningCodecs.bytes(input, 33)),
-                PublicKey(LightningCodecs.bytes(input, 33)),
+                LightningCodecs.validPublicKey(input),
+                LightningCodecs.validPublicKey(input),
+                LightningCodecs.validPublicKey(input),
                 LightningCodecs.u32(input).toInt()
             )
         }

@@ -787,6 +787,34 @@ class LightningCodecsTestsCommon : LightningTestSuite() {
     }
 
     @Test
+    fun `reject invalid channel public keys`() {
+        val invalidKey = PublicKey(ByteVector("02" + "00".repeat(32)))
+        assertFalse(invalidKey.isValid())
+        val channelId = randomBytes32()
+        val open = OpenDualFundedChannel(BlockHash(ByteVector32.Zeroes), ByteVector32.One, FeeratePerKw(5000.sat), FeeratePerKw(4000.sat), 250_000.sat, 500.sat, 50_000, 15.msat, CltvExpiryDelta(144), 483, 650_000, randomKey().publicKey(), randomKey().publicKey(), randomKey().publicKey(), randomKey().publicKey(), randomKey().publicKey(), randomKey().publicKey(), randomKey().publicKey(), ChannelFlags(announceChannel = false, nonInitiatorPaysCommitFees = false))
+        val accept = AcceptDualFundedChannel(ByteVector32.One, 50_000.sat, 473.sat, 100_000_000, 1.msat, 6, CltvExpiryDelta(144), 50, randomKey().publicKey(), randomKey().publicKey(), randomKey().publicKey(), randomKey().publicKey(), randomKey().publicKey(), randomKey().publicKey(), randomKey().publicKey())
+        val messages = listOf(
+            open.copy(fundingPubkey = invalidKey),
+            open.copy(secondPerCommitmentPoint = invalidKey),
+            accept.copy(revocationBasepoint = invalidKey),
+            accept.copy(firstPerCommitmentPoint = invalidKey),
+            ChannelReady(channelId, invalidKey),
+            SpliceInit(channelId, 100_000.sat, FeeratePerKw(2500.sat), 0, invalidKey),
+            SpliceAck(channelId, 25_000.sat, invalidKey),
+            RevokeAndAck(channelId, randomKey(), invalidKey),
+            ChannelReestablish(channelId, 1, 0, randomKey(), invalidKey),
+        )
+        messages.forEach { msg ->
+            val encoded = LightningMessage.encode(msg)
+            assertFails { LightningMessage.decode(encoded) }
+        }
+        // Valid keys are accepted.
+        listOf(open, accept, RevokeAndAck(channelId, randomKey(), randomKey().publicKey())).forEach { msg ->
+            assertEquals(msg, LightningMessage.decode(LightningMessage.encode(msg)))
+        }
+    }
+
+    @Test
     fun `encode - decode closing messages`() {
         val channelId = ByteVector32("58a00a6f14e69a2e97b18cf76f755c8551fea9947cf7b6ece9d641013eba5f86")
         val sig1 = ByteVector64("01010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101")
