@@ -48,6 +48,13 @@ object OfferTypes {
         }
     }
 
+    /** Read a public key and check that it is a valid point on the curve, otherwise using it in EC operations would throw. */
+    private fun readValidPublicKey(input: Input): PublicKey {
+        val publicKey = PublicKey(LightningCodecs.bytes(input, input.availableBytes))
+        require(publicKey.value.size() == 33 && publicKey.isValid()) { "invalid public key: $publicKey" }
+        return publicKey
+    }
+
     fun readPath(input: Input): ContactInfo.BlindedPath {
         val introductionNodeId = LightningCodecs.encodedNodeId(input)
         val pathKey = LightningCodecs.validPublicKey(input)
@@ -284,7 +291,7 @@ object OfferTypes {
         companion object : TlvValueReader<OfferIssuerId> {
             const val tag: Long = 22
             override fun read(input: Input): OfferIssuerId {
-                return OfferIssuerId(PublicKey(LightningCodecs.bytes(input, input.availableBytes)))
+                return OfferIssuerId(readValidPublicKey(input))
             }
         }
     }
@@ -393,7 +400,7 @@ object OfferTypes {
         companion object : TlvValueReader<InvoiceRequestPayerId> {
             const val tag: Long = 88
             override fun read(input: Input): InvoiceRequestPayerId {
-                return InvoiceRequestPayerId(PublicKey(LightningCodecs.bytes(input, input.availableBytes)))
+                return InvoiceRequestPayerId(readValidPublicKey(input))
             }
         }
     }
@@ -634,7 +641,7 @@ object OfferTypes {
         companion object : TlvValueReader<InvoiceNodeId> {
             const val tag: Long = 176
             override fun read(input: Input): InvoiceNodeId {
-                return InvoiceNodeId(PublicKey(LightningCodecs.bytes(input, input.availableBytes)))
+                return InvoiceNodeId(readValidPublicKey(input))
             }
         }
     }
