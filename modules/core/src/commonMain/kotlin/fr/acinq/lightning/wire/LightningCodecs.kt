@@ -57,12 +57,11 @@ object LightningCodecs {
         writeBytes(tmpOut.toByteArray().takeLast(truncatedLength(input.toLong())).toByteArray(), output)
     }
 
-    // Todo: should be unsigned
     @JvmStatic
-    fun u32(input: Input): Int {
+    fun u32(input: Input): UInt {
         val bin = ByteArray(4)
         readStrict(input, bin, bin.size)
-        return Pack.int32BE(bin, 0)
+        return Pack.int32BE(bin, 0).toUInt()
     }
 
     // Todo: should be unsigned
@@ -71,16 +70,16 @@ object LightningCodecs {
 
     // Todo: should be unsigned
     @JvmStatic
-    fun tu32(input: Input): Int {
+    fun tu32(input: Input): UInt {
         require(input.availableBytes <= 4) { "truncated integer is too long" }
-        return tu64(input).toInt()
+        return tu64(input).toUInt()
     }
 
     @JvmStatic
     fun writeTU32(input: Int, output: Output) {
         val tmpOut = ByteArrayOutput()
         writeU32(input, tmpOut)
-        writeBytes(tmpOut.toByteArray().takeLast(truncatedLength(input.toLong())).toByteArray(), output)
+        writeBytes(tmpOut.toByteArray().takeLast(truncatedLength(input.toUInt().toLong())).toByteArray(), output)
     }
 
     // Todo: should be unsigned
@@ -150,7 +149,7 @@ object LightningCodecs {
                 l
             }
             first == 0xfe -> {
-                val l = u32(input).toUInt().toLong()
+                val l = u32(input).toLong()
                 require(l >= 0x10000) { "non-canonical encoding for varint $l" }
                 l
             }

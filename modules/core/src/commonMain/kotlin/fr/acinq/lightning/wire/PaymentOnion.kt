@@ -179,7 +179,7 @@ sealed class OnionPaymentPayloadTlv : Tlv {
                         Bolt11Invoice.TaggedField.ExtraHop(
                             PublicKey(LightningCodecs.bytes(input, 33)),
                             ShortChannelId(LightningCodecs.u64(input)),
-                            MilliSatoshi(LightningCodecs.u32(input).toLong()),
+                            LightningCodecs.u32(input).msat,
                             LightningCodecs.u32(input).toLong(),
                             CltvExpiryDelta(LightningCodecs.u16(input))
                         )

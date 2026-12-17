@@ -37,7 +37,7 @@ sealed class TxAddInputTlv : Tlv {
             override fun read(input: Input): SwapInParamsLegacy = SwapInParamsLegacy(
                 PublicKey(LightningCodecs.bytes(input, 33)),
                 PublicKey(LightningCodecs.bytes(input, 33)),
-                LightningCodecs.u32(input)
+                LightningCodecs.u32(input).toInt()
             )
         }
     }
@@ -58,7 +58,7 @@ sealed class TxAddInputTlv : Tlv {
                 PublicKey(LightningCodecs.bytes(input, 33)),
                 PublicKey(LightningCodecs.bytes(input, 33)),
                 PublicKey(LightningCodecs.bytes(input, 33)),
-                LightningCodecs.u32(input)
+                LightningCodecs.u32(input).toInt()
             )
         }
     }

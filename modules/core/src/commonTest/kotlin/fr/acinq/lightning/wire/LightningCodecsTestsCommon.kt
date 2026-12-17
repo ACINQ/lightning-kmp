@@ -736,6 +736,41 @@ class LightningCodecsTestsCommon : LightningTestSuite() {
     }
 
     @Test
+    fun `decode u32 fields as unsigned`() {
+        val channelId = randomBytes32()
+        val script = ByteVector("0014aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")
+        val tx = Transaction(2, listOf(TxIn(OutPoint(TxId(randomBytes32()), 0), 0)), listOf(TxOut(100_000.sat, script)), 0)
+        // Values above 2^31 must not be decoded as negative values.
+        val messages = listOf(
+            ClosingComplete(channelId, script, script, 1000.sat, 0xffffffffL),
+            ClosingSig(channelId, script, script, 1000.sat, 0x80000000L),
+            TxInitRbf(channelId, 0xffffffffL, FeeratePerKw(2500.sat), 100_000.sat),
+            SpliceInit(channelId, 100_000.sat, FeeratePerKw(2500.sat), 0xffffffffL, randomKey().publicKey()),
+            TxAddInput(channelId, 0, tx, 0xffffffffL, 0xfffffffdu),
+        )
+        messages.forEach { msg ->
+            val decoded = LightningMessage.decode(LightningMessage.encode(msg))
+            assertEquals(msg, decoded)
+        }
+        // Liquidity ads funding rates.
+        val fundingRate = LiquidityAds.FundingRate(0x80000000L.sat, 0xffffffffL.sat, 500, 100, 0xfffffffeL.sat, 0x80000001L.sat)
+        val fundingRateOut = ByteArrayOutput()
+        fundingRate.write(fundingRateOut)
+        assertEquals(fundingRate, LiquidityAds.FundingRate.read(ByteArrayInput(fundingRateOut.toByteArray())))
+        // Blinded payment info.
+        val paymentInfo = OfferTypes.PaymentInfo(0xffffffffL.msat, 0x80000000L, CltvExpiryDelta(144), 1.msat, 1_000_000.msat, ByteVector.empty)
+        val paymentInfoOut = ByteArrayOutput()
+        OfferTypes.writePaymentInfo(paymentInfo, paymentInfoOut)
+        assertEquals(paymentInfo, OfferTypes.readPaymentInfo(ByteArrayInput(paymentInfoOut.toByteArray())))
+        // Failure messages.
+        val failures = listOf(
+            FinalIncorrectCltvExpiry(CltvExpiry(0xffffffffL)),
+            IncorrectOrUnknownPaymentDetails(1000.msat, 0x80000000L),
+        )
+        failures.forEach { assertEquals(it, FailureMessage.decode(FailureMessage.encode(it))) }
+    }
+
+    @Test
     fun `encode - decode closing messages`() {
         val channelId = ByteVector32("58a00a6f14e69a2e97b18cf76f755c8551fea9947cf7b6ece9d641013eba5f86")
         val sig1 = ByteVector64("01010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101")

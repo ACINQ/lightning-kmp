@@ -371,7 +371,7 @@ data class TxAddInput(
                 else -> Transaction.read(LightningCodecs.bytes(input, txSize))
             },
             LightningCodecs.u32(input).toLong(),
-            LightningCodecs.u32(input).toUInt(),
+            LightningCodecs.u32(input),
             TlvStreamSerializer(false, readers).read(input)
         )
     }
@@ -605,7 +605,7 @@ data class TxInitRbf(
         override fun read(input: Input): TxInitRbf = TxInitRbf(
             LightningCodecs.bytes(input, 32).byteVector32(),
             LightningCodecs.u32(input).toLong(),
-            FeeratePerKw(LightningCodecs.u32(input).toLong().sat),
+            FeeratePerKw(LightningCodecs.u32(input).sat),
             TlvStreamSerializer(false, readers).read(input),
         )
     }
@@ -746,8 +746,8 @@ data class OpenDualFundedChannel(
         override fun read(input: Input): OpenDualFundedChannel {
             val chainHash = BlockHash(LightningCodecs.bytes(input, 32))
             val temporaryChannelId = ByteVector32(LightningCodecs.bytes(input, 32))
-            val fundingFeerate = FeeratePerKw(LightningCodecs.u32(input).toLong().sat)
-            val commitmentFeerate = FeeratePerKw(LightningCodecs.u32(input).toLong().sat)
+            val fundingFeerate = FeeratePerKw(LightningCodecs.u32(input).sat)
+            val commitmentFeerate = FeeratePerKw(LightningCodecs.u32(input).sat)
             val fundingAmount = Satoshi(LightningCodecs.u64(input))
             val dustLimit = Satoshi(LightningCodecs.u64(input))
             val maxHtlcValueInFlightMsat = LightningCodecs.u64(input) // this is not MilliSatoshi because it can exceed the total amount of MilliSatoshi
@@ -1030,7 +1030,7 @@ data class SpliceInit(
         override fun read(input: Input): SpliceInit = SpliceInit(
             channelId = ByteVector32(LightningCodecs.bytes(input, 32)),
             fundingContribution = Satoshi(LightningCodecs.int64(input)),
-            feerate = FeeratePerKw(LightningCodecs.u32(input).toLong().sat),
+            feerate = FeeratePerKw(LightningCodecs.u32(input).sat),
             lockTime = LightningCodecs.u32(input).toLong(),
             fundingPubkey = PublicKey(LightningCodecs.bytes(input, 33)),
             tlvStream = TlvStreamSerializer(false, readers).read(input)
@@ -1445,7 +1445,7 @@ data class UpdateFee(
         override fun read(input: Input): UpdateFee {
             return UpdateFee(
                 ByteVector32(LightningCodecs.bytes(input, 32)),
-                FeeratePerKw(LightningCodecs.u32(input).toLong().sat)
+                FeeratePerKw(LightningCodecs.u32(input).sat)
             )
         }
     }
@@ -1681,7 +1681,7 @@ data class ChannelUpdate(
             val channelFlags = LightningCodecs.byte(input).toByte()
             val cltvExpiryDelta = CltvExpiryDelta(LightningCodecs.u16(input))
             val htlcMinimumMsat = MilliSatoshi(LightningCodecs.u64(input))
-            val feeBaseMsat = MilliSatoshi(LightningCodecs.u32(input).toLong())
+            val feeBaseMsat = LightningCodecs.u32(input).msat
             val feeProportionalMillionths = LightningCodecs.u32(input).toLong()
             val htlcMaximumMsat = if ((messageFlags.toInt() and 1) != 0) MilliSatoshi(LightningCodecs.u64(input)) else null
             val unknownBytes = if (input.availableBytes > 0) LightningCodecs.bytes(input, input.availableBytes).toByteVector() else ByteVector.empty
@@ -2237,7 +2237,7 @@ data class SwapInRefundRequest(
             chainHash = BlockHash(LightningCodecs.bytes(input, 32)),
             outPoints = (0 until LightningCodecs.u16(input)).map { OutPoint(LightningCodecs.txHash(input), LightningCodecs.u32(input).toLong()) },
             scriptPubKey = LightningCodecs.bytes(input, LightningCodecs.u16(input)).byteVector(),
-            feerate = FeeratePerKw(LightningCodecs.u32(input).toLong().sat),
+            feerate = FeeratePerKw(LightningCodecs.u32(input).sat),
             tlvs = TlvStreamSerializer(false, readers).read(input)
         )
     }

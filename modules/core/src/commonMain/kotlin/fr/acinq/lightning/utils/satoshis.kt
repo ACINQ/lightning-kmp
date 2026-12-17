@@ -34,5 +34,7 @@ val Long.mbtc get() = Satoshi(this * MCoin)
 val Int.mbtc get() = toLong().mbtc
 val Long.sat get() = Satoshi(this)
 val Int.sat get() = toLong().sat
+val UInt.sat get() = toLong().sat
 val Long.msat get() = MilliSatoshi(this)
 val Int.msat get() = toLong().msat
+val UInt.msat get() = toLong().msat
