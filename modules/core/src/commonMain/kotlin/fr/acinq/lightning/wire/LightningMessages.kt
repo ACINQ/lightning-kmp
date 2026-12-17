@@ -605,7 +605,7 @@ data class TxInitRbf(
         override fun read(input: Input): TxInitRbf = TxInitRbf(
             LightningCodecs.bytes(input, 32).byteVector32(),
             LightningCodecs.u32(input).toLong(),
-            FeeratePerKw(LightningCodecs.u32(input).toLong().sat),
+            FeeratePerKw(LightningCodecs.u32(input).sat),
             TlvStreamSerializer(false, readers).read(input),
         )
     }
@@ -746,8 +746,8 @@ data class OpenDualFundedChannel(
         override fun read(input: Input): OpenDualFundedChannel {
             val chainHash = BlockHash(LightningCodecs.bytes(input, 32))
             val temporaryChannelId = ByteVector32(LightningCodecs.bytes(input, 32))
-            val fundingFeerate = FeeratePerKw(LightningCodecs.u32(input).toLong().sat)
-            val commitmentFeerate = FeeratePerKw(LightningCodecs.u32(input).toLong().sat)
+            val fundingFeerate = FeeratePerKw(LightningCodecs.u32(input).sat)
+            val commitmentFeerate = FeeratePerKw(LightningCodecs.u32(input).sat)
             val fundingAmount = Satoshi(LightningCodecs.u64(input))
             val dustLimit = Satoshi(LightningCodecs.u64(input))
             val maxHtlcValueInFlightMsat = LightningCodecs.u64(input) // this is not MilliSatoshi because it can exceed the total amount of MilliSatoshi
@@ -1030,7 +1030,7 @@ data class SpliceInit(
         override fun read(input: Input): SpliceInit = SpliceInit(
             channelId = ByteVector32(LightningCodecs.bytes(input, 32)),
             fundingContribution = Satoshi(LightningCodecs.int64(input)),
-            feerate = FeeratePerKw(LightningCodecs.u32(input).toLong().sat),
+            feerate = FeeratePerKw(LightningCodecs.u32(input).sat),
             lockTime = LightningCodecs.u32(input).toLong(),
             fundingPubkey = PublicKey(LightningCodecs.bytes(input, 33)),
             tlvStream = TlvStreamSerializer(false, readers).read(input)
@@ -1445,7 +1445,7 @@ data class UpdateFee(
         override fun read(input: Input): UpdateFee {
             return UpdateFee(
                 ByteVector32(LightningCodecs.bytes(input, 32)),
-                FeeratePerKw(LightningCodecs.u32(input).toLong().sat)
+                FeeratePerKw(LightningCodecs.u32(input).sat)
             )
         }
     }
@@ -2237,7 +2237,7 @@ data class SwapInRefundRequest(
             chainHash = BlockHash(LightningCodecs.bytes(input, 32)),
             outPoints = (0 until LightningCodecs.u16(input)).map { OutPoint(LightningCodecs.txHash(input), LightningCodecs.u32(input).toLong()) },
             scriptPubKey = LightningCodecs.bytes(input, LightningCodecs.u16(input)).byteVector(),
-            feerate = FeeratePerKw(LightningCodecs.u32(input).toLong().sat),
+            feerate = FeeratePerKw(LightningCodecs.u32(input).sat),
             tlvs = TlvStreamSerializer(false, readers).read(input)
         )
     }
@@ -2327,8 +2327,8 @@ data class RecommendedFeerates(
 
         override fun read(input: Input): RecommendedFeerates = RecommendedFeerates(
             chainHash = BlockHash(LightningCodecs.bytes(input, 32)),
-            fundingFeerate = FeeratePerKw(LightningCodecs.u32(input).toLong().sat),
-            commitmentFeerate = FeeratePerKw(LightningCodecs.u32(input).toLong().sat),
+            fundingFeerate = FeeratePerKw(LightningCodecs.u32(input).sat),
+            commitmentFeerate = FeeratePerKw(LightningCodecs.u32(input).sat),
             tlvStream = TlvStreamSerializer(false, readers).read(input)
         )
     }

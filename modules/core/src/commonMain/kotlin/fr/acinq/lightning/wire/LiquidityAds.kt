@@ -74,12 +74,12 @@ object LiquidityAds {
 
         companion object {
             fun read(input: Input): FundingRate = FundingRate(
-                minAmount = LightningCodecs.u32(input).toLong().sat,
-                maxAmount = LightningCodecs.u32(input).toLong().sat,
+                minAmount = LightningCodecs.u32(input).sat,
+                maxAmount = LightningCodecs.u32(input).sat,
                 fundingWeight = LightningCodecs.u16(input),
                 feeProportional = LightningCodecs.u16(input),
-                feeBase = LightningCodecs.u32(input).toLong().sat,
-                channelCreationFee = LightningCodecs.u32(input).toLong().sat,
+                feeBase = LightningCodecs.u32(input).sat,
+                channelCreationFee = LightningCodecs.u32(input).sat,
             )
         }
     }

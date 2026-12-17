@@ -20,8 +20,8 @@ sealed class RecommendedFeeratesTlv : Tlv {
             const val tag: Long = 1
 
             override fun read(input: Input): FundingFeerateRange = FundingFeerateRange(
-                min = FeeratePerKw(LightningCodecs.u32(input).toLong().sat),
-                max = FeeratePerKw(LightningCodecs.u32(input).toLong().sat),
+                min = FeeratePerKw(LightningCodecs.u32(input).sat),
+                max = FeeratePerKw(LightningCodecs.u32(input).sat),
             )
         }
     }
@@ -39,8 +39,8 @@ sealed class RecommendedFeeratesTlv : Tlv {
             const val tag: Long = 3
 
             override fun read(input: Input): CommitmentFeerateRange = CommitmentFeerateRange(
-                min = FeeratePerKw(LightningCodecs.u32(input).toLong().sat),
-                max = FeeratePerKw(LightningCodecs.u32(input).toLong().sat),
+                min = FeeratePerKw(LightningCodecs.u32(input).sat),
+                max = FeeratePerKw(LightningCodecs.u32(input).sat),
             )
         }
     }
