@@ -175,6 +175,27 @@ class PeerTest : LightningTestSuite() {
     }
 
     @Test
+    fun `receive invalid current_fee_credit`() = runSuspendTest {
+        val nodeParams = TestConstants.Alice.nodeParams.let { it.copy(features = it.features.copy(activated = it.features.activated + (Feature.FundingFeeCredit to FeatureSupport.Optional))) }
+        val alice = buildPeer(this, nodeParams, TestConstants.Alice.walletParams)
+        val logger = MDCLogger(alice.nodeParams.loggerFactory.newLogger("PeerConnection"))
+        val connection = PeerConnection(1, Channel(Channel.UNLIMITED), logger)
+        alice.send(Connected(connection))
+        assertIs<Init>(connection.output.receive())
+        alice.send(MessageReceived(connection.id, Init(TestConstants.Bob.nodeParams.features.initFeatures(), listOf(Block.RegtestGenesisBlock.hash.value), TestConstants.fundingRates)))
+        alice.send(MessageReceived(connection.id, CurrentFeeCredit(Block.RegtestGenesisBlock.hash, 5_000.msat)))
+        alice.feeCreditFlow.first { it == 5_000.msat }
+        // Our fee credit cannot be negative, or so large that adding an incoming payment would overflow.
+        listOf(MilliSatoshi(-1), MilliSatoshi(Long.MIN_VALUE), MilliSatoshi(Long.MAX_VALUE)).forEach { amount ->
+            alice.send(MessageReceived(connection.id, CurrentFeeCredit(Block.RegtestGenesisBlock.hash, amount)))
+            // Messages are processed in order: once we receive the pong, the fee credit message has been processed.
+            alice.send(MessageReceived(connection.id, Ping(2, ByteVector.empty)))
+            assertIs<Pong>(connection.output.receive())
+            assertEquals(5_000.msat, alice.feeCreditFlow.value)
+        }
+    }
+
+    @Test
     fun `receive will_add_htlc before recommended_feerates`() = runSuspendTest {
         val alice = buildPeer(this, TestConstants.Alice.nodeParams, TestConstants.Alice.walletParams)
         val logger = MDCLogger(alice.nodeParams.loggerFactory.newLogger("PeerConnection"))
