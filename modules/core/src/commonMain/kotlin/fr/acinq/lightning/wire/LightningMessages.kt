@@ -755,13 +755,13 @@ data class OpenDualFundedChannel(
             val toSelfDelay = CltvExpiryDelta(LightningCodecs.u16(input))
             val maxAcceptedHtlcs = LightningCodecs.u16(input)
             val lockTime = LightningCodecs.u32(input).toLong()
-            val fundingPubkey = PublicKey(LightningCodecs.bytes(input, 33))
-            val revocationBasepoint = PublicKey(LightningCodecs.bytes(input, 33))
-            val paymentBasepoint = PublicKey(LightningCodecs.bytes(input, 33))
-            val delayedPaymentBasepoint = PublicKey(LightningCodecs.bytes(input, 33))
-            val htlcBasepoint = PublicKey(LightningCodecs.bytes(input, 33))
-            val firstPerCommitmentPoint = PublicKey(LightningCodecs.bytes(input, 33))
-            val secondPerCommitmentPoint = PublicKey(LightningCodecs.bytes(input, 33))
+            val fundingPubkey = LightningCodecs.validPublicKey(input)
+            val revocationBasepoint = LightningCodecs.validPublicKey(input)
+            val paymentBasepoint = LightningCodecs.validPublicKey(input)
+            val delayedPaymentBasepoint = LightningCodecs.validPublicKey(input)
+            val htlcBasepoint = LightningCodecs.validPublicKey(input)
+            val firstPerCommitmentPoint = LightningCodecs.validPublicKey(input)
+            val secondPerCommitmentPoint = LightningCodecs.validPublicKey(input)
             val encodedChannelFlags = LightningCodecs.byte(input).toByte()
             val channelFlags = ChannelFlags(announceChannel = encodedChannelFlags.toInt().and(1) != 0, nonInitiatorPaysCommitFees = encodedChannelFlags.toInt().and(2) != 0)
             val tlvs = TlvStreamSerializer(false, readers).read(input)
@@ -855,13 +855,13 @@ data class AcceptDualFundedChannel(
             LightningCodecs.u32(input).toLong(),
             CltvExpiryDelta(LightningCodecs.u16(input)),
             LightningCodecs.u16(input),
-            PublicKey(LightningCodecs.bytes(input, 33)),
-            PublicKey(LightningCodecs.bytes(input, 33)),
-            PublicKey(LightningCodecs.bytes(input, 33)),
-            PublicKey(LightningCodecs.bytes(input, 33)),
-            PublicKey(LightningCodecs.bytes(input, 33)),
-            PublicKey(LightningCodecs.bytes(input, 33)),
-            PublicKey(LightningCodecs.bytes(input, 33)),
+            LightningCodecs.validPublicKey(input),
+            LightningCodecs.validPublicKey(input),
+            LightningCodecs.validPublicKey(input),
+            LightningCodecs.validPublicKey(input),
+            LightningCodecs.validPublicKey(input),
+            LightningCodecs.validPublicKey(input),
+            LightningCodecs.validPublicKey(input),
             TlvStreamSerializer(false, readers).read(input)
         )
     }
@@ -952,7 +952,7 @@ data class ChannelReady(
 
         override fun read(input: Input) = ChannelReady(
             ByteVector32(LightningCodecs.bytes(input, 32)),
-            PublicKey(LightningCodecs.bytes(input, 33)),
+            LightningCodecs.validPublicKey(input),
             TlvStreamSerializer(false, readers).read(input)
         )
     }
@@ -1032,7 +1032,7 @@ data class SpliceInit(
             fundingContribution = Satoshi(LightningCodecs.int64(input)),
             feerate = FeeratePerKw(LightningCodecs.u32(input).sat),
             lockTime = LightningCodecs.u32(input).toLong(),
-            fundingPubkey = PublicKey(LightningCodecs.bytes(input, 33)),
+            fundingPubkey = LightningCodecs.validPublicKey(input),
             tlvStream = TlvStreamSerializer(false, readers).read(input)
         )
     }
@@ -1083,7 +1083,7 @@ data class SpliceAck(
         override fun read(input: Input): SpliceAck = SpliceAck(
             channelId = ByteVector32(LightningCodecs.bytes(input, 32)),
             fundingContribution = Satoshi(LightningCodecs.int64(input)),
-            fundingPubkey = PublicKey(LightningCodecs.bytes(input, 33)),
+            fundingPubkey = LightningCodecs.validPublicKey(input),
             tlvStream = TlvStreamSerializer(false, readers).read(input)
         )
     }
@@ -1421,7 +1421,7 @@ data class RevokeAndAck(
             return RevokeAndAck(
                 ByteVector32(LightningCodecs.bytes(input, 32)),
                 PrivateKey(LightningCodecs.bytes(input, 32)),
-                PublicKey(LightningCodecs.bytes(input, 33)),
+                LightningCodecs.validPublicKey(input),
                 TlvStreamSerializer(false, readers).read(input)
             )
         }
@@ -1521,7 +1521,7 @@ data class ChannelReestablish(
                 LightningCodecs.u64(input),
                 LightningCodecs.u64(input),
                 PrivateKey(LightningCodecs.bytes(input, 32)),
-                PublicKey(LightningCodecs.bytes(input, 33)),
+                LightningCodecs.validPublicKey(input),
                 TlvStreamSerializer(false, readers).read(input)
             )
         }
