@@ -1681,7 +1681,7 @@ data class ChannelUpdate(
             val channelFlags = LightningCodecs.byte(input).toByte()
             val cltvExpiryDelta = CltvExpiryDelta(LightningCodecs.u16(input))
             val htlcMinimumMsat = MilliSatoshi(LightningCodecs.u64(input))
-            val feeBaseMsat = MilliSatoshi(LightningCodecs.u32(input).toLong())
+            val feeBaseMsat = LightningCodecs.u32(input).msat
             val feeProportionalMillionths = LightningCodecs.u32(input).toLong()
             val htlcMaximumMsat = if ((messageFlags.toInt() and 1) != 0) MilliSatoshi(LightningCodecs.u64(input)) else null
             val unknownBytes = if (input.availableBytes > 0) LightningCodecs.bytes(input, input.availableBytes).toByteVector() else ByteVector.empty

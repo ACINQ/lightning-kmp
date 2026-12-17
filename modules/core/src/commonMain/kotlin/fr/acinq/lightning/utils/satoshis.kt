@@ -37,3 +37,4 @@ val Int.sat get() = toLong().sat
 val UInt.sat get() = toLong().sat
 val Long.msat get() = MilliSatoshi(this)
 val Int.msat get() = toLong().msat
+val UInt.msat get() = toLong().msat

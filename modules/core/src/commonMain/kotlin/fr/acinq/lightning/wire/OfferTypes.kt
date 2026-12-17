@@ -16,6 +16,7 @@ import fr.acinq.lightning.Lightning.randomBytes32
 import fr.acinq.lightning.MilliSatoshi
 import fr.acinq.lightning.crypto.RouteBlinding
 import fr.acinq.lightning.message.OnionMessages
+import fr.acinq.lightning.utils.msat
 import fr.acinq.lightning.utils.toByteVector
 
 /**
@@ -466,7 +467,7 @@ object OfferTypes {
     }
 
     fun readPaymentInfo(input: Input): PaymentInfo {
-        val feeBase = MilliSatoshi(LightningCodecs.u32(input).toLong())
+        val feeBase = LightningCodecs.u32(input).msat
         val feeProportionalMillionths = LightningCodecs.u32(input)
         val cltvExpiryDelta = CltvExpiryDelta(LightningCodecs.u16(input))
         val minHtlc = MilliSatoshi(LightningCodecs.u64(input))

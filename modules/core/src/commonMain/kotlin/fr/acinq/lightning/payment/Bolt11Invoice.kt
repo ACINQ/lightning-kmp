@@ -493,7 +493,7 @@ data class Bolt11Invoice(
                         val hint = ExtraHop(
                             PublicKey(LightningCodecs.bytes(stream, 33)),
                             ShortChannelId(LightningCodecs.u64(stream)),
-                            MilliSatoshi(LightningCodecs.u32(stream).toLong()),
+                            LightningCodecs.u32(stream).msat,
                             LightningCodecs.u32(stream).toLong(),
                             CltvExpiryDelta(LightningCodecs.u16(stream))
                         )

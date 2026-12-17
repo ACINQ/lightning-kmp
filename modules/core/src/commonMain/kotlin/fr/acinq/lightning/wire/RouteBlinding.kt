@@ -8,6 +8,7 @@ import fr.acinq.bitcoin.io.Input
 import fr.acinq.bitcoin.io.Output
 import fr.acinq.bitcoin.utils.Either
 import fr.acinq.lightning.*
+import fr.acinq.lightning.utils.msat
 
 sealed class RouteBlindingEncryptedDataTlv : Tlv {
     /** Some padding can be added to ensure all payloads are the same size to improve privacy. */
@@ -84,7 +85,7 @@ sealed class RouteBlindingEncryptedDataTlv : Tlv {
             override fun read(input: Input): PaymentRelay {
                 val cltvExpiryDelta = CltvExpiryDelta(LightningCodecs.u16(input))
                 val feeProportionalMillionths = LightningCodecs.u32(input)
-                val feeBase = MilliSatoshi(LightningCodecs.tu32(input).toLong())
+                val feeBase = LightningCodecs.tu32(input).msat
                 return PaymentRelay(cltvExpiryDelta, feeProportionalMillionths.toLong(), feeBase)
             }
         }
