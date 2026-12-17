@@ -67,7 +67,7 @@ sealed class RouteBlindingEncryptedDataTlv : Tlv {
 
         companion object : TlvValueReader<NextPathKey> {
             const val tag: Long = 8
-            override fun read(input: Input): NextPathKey = NextPathKey(PublicKey(LightningCodecs.bytes(input, 33)))
+            override fun read(input: Input): NextPathKey = NextPathKey(LightningCodecs.validPublicKey(input))
         }
     }
 

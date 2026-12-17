@@ -1902,7 +1902,7 @@ data class OnionMessage(
         const val type: Long = 513
 
         override fun read(input: Input): OnionMessage {
-            val pathKey = PublicKey(LightningCodecs.bytes(input, 33))
+            val pathKey = LightningCodecs.validPublicKey(input)
             val onion = OnionRoutingPacketSerializer(LightningCodecs.u16(input) - 66).read(input)
             return OnionMessage(pathKey, onion)
         }

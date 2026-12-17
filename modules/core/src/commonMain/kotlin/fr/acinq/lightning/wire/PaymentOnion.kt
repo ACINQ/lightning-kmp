@@ -94,7 +94,7 @@ sealed class OnionPaymentPayloadTlv : Tlv {
 
         companion object : TlvValueReader<PathKey> {
             const val tag: Long = 12
-            override fun read(input: Input): PathKey = PathKey(PublicKey(LightningCodecs.bytes(input, 33)))
+            override fun read(input: Input): PathKey = PathKey(LightningCodecs.validPublicKey(input))
         }
     }
 

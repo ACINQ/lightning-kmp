@@ -221,6 +221,17 @@ object LightningCodecs {
         return bytes(input, length)
     }
 
+    /**
+     * Read a public key and check that it is a valid point on the curve.
+     * This must be used for public keys that we use in EC operations (e.g. route blinding), which would otherwise throw.
+     */
+    @JvmStatic
+    fun validPublicKey(input: Input): PublicKey {
+        val publicKey = PublicKey(bytes(input, 33))
+        require(publicKey.isValid()) { "invalid public key: $publicKey" }
+        return publicKey
+    }
+
     fun encodedNodeId(input: Input): EncodedNodeId {
         return when (val firstByte = byte(input)) {
             0, 1 -> {
