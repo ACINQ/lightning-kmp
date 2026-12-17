@@ -46,6 +46,18 @@ class OfferTypesTestsCommon : LightningTestSuite() {
     val logger: MDCLogger = MDCLogger(testLoggerFactory.newLogger(this::class))
 
     @Test
+    fun `invalid offer issuer id`() {
+        val invalidKeys = listOf("02" + "00".repeat(32), "02" + "ff".repeat(32), "00".repeat(33))
+        invalidKeys.forEach { key ->
+            val offer = Offer(TlvStream(OfferChains(listOf(Block.RegtestGenesisBlock.hash)), OfferTypes.OfferIssuerId(PublicKey(ByteVector(key)))))
+            assertTrue(Offer.decode(offer.encode()).isFailure)
+        }
+        // Valid keys are accepted.
+        val offer = Offer(TlvStream(OfferChains(listOf(Block.RegtestGenesisBlock.hash)), OfferTypes.OfferIssuerId(randomKey().publicKey())))
+        assertEquals(offer, Offer.decode(offer.encode()).get())
+    }
+
+    @Test
     fun `invoice request is signed`() {
         val sellerKey = randomKey()
         val offer = Offer.createNonBlindedOffer(100_000.msat, "test offer", sellerKey.publicKey(), Features.empty, Block.LivenetGenesisBlock.hash)
@@ -634,7 +646,7 @@ class OfferTypesTestsCommon : LightningTestSuite() {
             "lno1pgz5znzfgdz3qqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqspqvpsxqcrqvpsxqcrqvpsxqcrqvpsxqcrqvpsxqcrqvpsxqcrqvpsxqgqzcssyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqsz",
             "lno1pgz5znzfgdz3yqvqzcssyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqsz",
             "lno1pgz5znzfgdz3yq5qgytzzqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqg",
-            //"lno1pgz5znzfgdz3vggzqvpsxqcrqvpsxqcrqvpsxqcrqvpsxqcrqvpsxqcrqvpsxqcrqvps", // Invalid public key for offer_issuer_id
+            "lno1pgz5znzfgdz3vggzqvpsxqcrqvpsxqcrqvpsxqcrqvpsxqcrqvpsxqcrqvpsxqcrqvps", // Invalid public key for offer_issuer_id
             "lno1pgz5znzfgdz3vggzqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgp9qgr0u2xq4dh3kdevrf4zg6hx8a60jv0gxe0ptgyfc6xkryqqqqqqqq",
             "lno1pgz5znzfgdz3vggzqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgp06ae4jsq9qgr0u2xq4dh3kdevrf4zg6hx8a60jv0gxe0ptgyfc6xkryqqqqqqqq",
             "lno1pgz5znzfgdz3vggzqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgp06wu6egp9qgr0u2xq4dh3kdevrf4zg6hx8a60jv0gxe0ptgyfc6xkryqqqqqqqq",
