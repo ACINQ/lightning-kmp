@@ -82,6 +82,10 @@ data class WaitForFundingConfirmed(
                                 if (cmd.message.feerate < minNextFeerate) {
                                     logger.info { "rejecting rbf attempt: the new feerate must be at least $minNextFeerate (proposed=${cmd.message.feerate})" }
                                     Pair(this@WaitForFundingConfirmed.copy(rbfStatus = RbfStatus.RbfAborted), listOf(ChannelAction.Message.Send(TxAbort(channelId, InvalidRbfFeerate(channelId, cmd.message.feerate, minNextFeerate).message))))
+                                } else if (cmd.message.lockTime > currentBlockHeight + Channel.MAX_LOCKTIME_AHEAD_BLOCKS) {
+                                    // A transaction with a lock time in the future cannot be mined: we would be unable to force-close until then.
+                                    logger.warning { "rejecting rbf attempt: lock time is too far in the future (lockTime=${cmd.message.lockTime}, currentBlockHeight=$currentBlockHeight)" }
+                                    Pair(this@WaitForFundingConfirmed.copy(rbfStatus = RbfStatus.RbfAborted), listOf(ChannelAction.Message.Send(TxAbort(channelId, InvalidLockTime(channelId, cmd.message.lockTime, currentBlockHeight).message))))
                                 } else {
                                     logger.info { "our peer wants to raise the feerate of the funding transaction (previous=${latestFundingTx.fundingParams.targetFeerate} target=${cmd.message.feerate})" }
                                     val fundingParams = InteractiveTxParams(

@@ -210,6 +210,19 @@ class WaitForFundingConfirmedTestsCommon : LightningTestSuite() {
     }
 
     @Test
+    fun `recv TxInitRbf -- lock time too far in the future`() {
+        val (alice, bob, _) = init()
+        val feerate = TestConstants.feeratePerKw * 1.1
+        listOf(bob.currentBlockHeight.toLong() + Channel.MAX_LOCKTIME_AHEAD_BLOCKS + 1, 0xffffffffL).forEach { lockTime ->
+            val (bob1, actions1) = bob.process(ChannelCommand.MessageReceived(TxInitRbf(alice.state.channelId, lockTime, feerate, alice.state.latestFundingTx.fundingParams.localContribution)))
+            assertEquals(actions1.size, 1)
+            assertEquals(actions1.hasOutgoingMessage<TxAbort>().toAscii(), InvalidLockTime(alice.state.channelId, lockTime, bob.currentBlockHeight).message)
+            assertIs<LNChannel<WaitForFundingConfirmed>>(bob1)
+            assertEquals(RbfStatus.RbfAborted, bob1.state.rbfStatus)
+        }
+    }
+
+    @Test
     fun `recv TxInitRbf -- failed rbf attempt`() {
         val (alice, bob, _) = init()
         val (bob1, actions1) = bob.process(ChannelCommand.MessageReceived(TxInitRbf(alice.state.channelId, 0, TestConstants.feeratePerKw * 1.25, alice.state.latestFundingTx.fundingParams.localContribution)))

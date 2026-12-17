@@ -37,26 +37,25 @@ class TlvTestsCommon : LightningTestSuite() {
     @Test
     fun `encode - decode truncated u32`() {
         val testCases = mapOf(
-            "" to 0,
-            "01" to 1,
-            "2a" to 42,
-            "ff" to 255,
-            "0100" to 256,
-            "0231" to 561,
-            "ffff" to 65535,
-            "010000" to 65536,
-            "ffffff" to 16777215,
-            "01000000" to 16777216,
-            "01020304" to 16909060,
-            // TODO: reactivate once we support unsigned
-            // "ffffffff" to 4294967295
+            "" to 0u,
+            "01" to 1u,
+            "2a" to 42u,
+            "ff" to 255u,
+            "0100" to 256u,
+            "0231" to 561u,
+            "ffff" to 65535u,
+            "010000" to 65536u,
+            "ffffff" to 16777215u,
+            "01000000" to 16777216u,
+            "01020304" to 16909060u,
+            "ffffffff" to 4294967295u,
         )
 
         testCases.forEach {
             val decoded = LightningCodecs.tu32(ByteArrayInput(Hex.decode(it.key)))
             assertEquals(it.value, decoded)
             val out = ByteArrayOutput()
-            LightningCodecs.writeTU32(it.value, out)
+            LightningCodecs.writeTU32(it.value.toInt(), out)
             assertEquals(it.key, Hex.encode(out.toByteArray()))
         }
     }

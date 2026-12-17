@@ -371,7 +371,7 @@ data class TxAddInput(
                 else -> Transaction.read(LightningCodecs.bytes(input, txSize))
             },
             LightningCodecs.u32(input).toLong(),
-            LightningCodecs.u32(input).toUInt(),
+            LightningCodecs.u32(input),
             TlvStreamSerializer(false, readers).read(input)
         )
     }
@@ -2327,8 +2327,8 @@ data class RecommendedFeerates(
 
         override fun read(input: Input): RecommendedFeerates = RecommendedFeerates(
             chainHash = BlockHash(LightningCodecs.bytes(input, 32)),
-            fundingFeerate = FeeratePerKw(LightningCodecs.u32(input).sat),
-            commitmentFeerate = FeeratePerKw(LightningCodecs.u32(input).sat),
+            fundingFeerate = FeeratePerKw(LightningCodecs.u32(input).toLong().sat),
+            commitmentFeerate = FeeratePerKw(LightningCodecs.u32(input).toLong().sat),
             tlvStream = TlvStreamSerializer(false, readers).read(input)
         )
     }
